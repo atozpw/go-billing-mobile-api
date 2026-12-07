@@ -1,8 +1,6 @@
 package controllers
 
 import (
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -130,17 +128,11 @@ func PaymentStore(c *gin.Context) {
 		return
 	}
 
-	bodyBytes, _ := json.Marshal(body)
-	fmt.Fprintf(gin.DefaultWriter, "[%s] [PaymentStore] Request Body: %s\n", time.Now().Format("2006-01-02 15:04:05"), string(bodyBytes))
-
 	var sysParam struct {
 		SysValue1 int
 	}
 
-	sysParamResult := configs.DB.Raw("SELECT sys_value1 FROM system_parameter WHERE sys_param = 'RESI' AND sys_value = ?", authId).Scan(&sysParam)
-	if sysParamResult.Error != nil {
-		fmt.Fprintf(gin.DefaultWriter, "[%s] [PaymentStore] Error query system_parameter (authId=%s): %v\n", time.Now().Format("2006-01-02 15:04:05"), authId, sysParamResult.Error)
-	}
+	configs.DB.Raw("SELECT sys_value1 FROM system_parameter WHERE sys_param = 'RESI' AND sys_value = ?", authId).Scan(&sysParam)
 
 	trxDate := time.Now().Format("2006-01-02 15:04:05")
 	clientIp := c.ClientIP()
@@ -155,7 +147,6 @@ func PaymentStore(c *gin.Context) {
 	}()
 
 	if err := tx.Error; err != nil {
-		fmt.Fprintf(gin.DefaultWriter, "[%s] [PaymentStore] Error begin transaction (byr_no=%s): %v\n", time.Now().Format("2006-01-02 15:04:05"), body.Id, err)
 		c.JSON(http.StatusInternalServerError, models.ResponseOnlyMessage{
 			Code:    500,
 			Message: "Terjadi kesalahan saat menyimpan Pembayaran",
@@ -168,7 +159,6 @@ func PaymentStore(c *gin.Context) {
 		payment := tx.Exec("INSERT INTO tm_pembayaran (byr_no, byr_tgl, byr_serial, rek_nomor, kar_id, lok_ip, byr_loket, byr_total, byr_cetak, byr_upd_sts, byr_sts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", body.Id, trxDate, trxSerial, body.Bills[i].Id, authId, clientIp, "N", body.Bills[i].Amount, 0, trxDate, 1)
 
 		if payment.Error != nil {
-			fmt.Fprintf(gin.DefaultWriter, "[%s] [PaymentStore] Error insert tm_pembayaran (byr_no=%s, rek_nomor=%s): %v\n", time.Now().Format("2006-01-02 15:04:05"), body.Id, body.Bills[i].Id, payment.Error)
 			tx.Rollback()
 			c.JSON(http.StatusInternalServerError, models.ResponseOnlyMessage{
 				Code:    500,
@@ -180,7 +170,6 @@ func PaymentStore(c *gin.Context) {
 		bill := tx.Exec("UPDATE tm_rekening SET rek_denda = getDenda(rek_total, rek_bln, rek_thn), rek_byr_sts = 1 WHERE rek_nomor = ? AND rek_sts = 1 AND rek_byr_sts = 0", body.Bills[i].Id)
 
 		if bill.Error != nil {
-			fmt.Fprintf(gin.DefaultWriter, "[%s] [PaymentStore] Error update tm_rekening (byr_no=%s, rek_nomor=%s): %v\n", time.Now().Format("2006-01-02 15:04:05"), body.Id, body.Bills[i].Id, bill.Error)
 			tx.Rollback()
 			c.JSON(http.StatusInternalServerError, models.ResponseOnlyMessage{
 				Code:    500,
@@ -196,7 +185,6 @@ func PaymentStore(c *gin.Context) {
 	serial := tx.Exec("UPDATE system_parameter SET sys_value1 = ? WHERE sys_param = 'RESI' AND sys_value = ?", trxSerial, authId)
 
 	if serial.Error != nil {
-		fmt.Fprintf(gin.DefaultWriter, "[%s] [PaymentStore] Error update system_parameter (byr_no=%s, authId=%s, sys_value1=%d): %v\n", time.Now().Format("2006-01-02 15:04:05"), body.Id, authId, trxSerial, serial.Error)
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, models.ResponseOnlyMessage{
 			Code:    500,
@@ -205,10 +193,9 @@ func PaymentStore(c *gin.Context) {
 		return
 	}
 
-	summary := tx.Exec("INSERT INTO tm_bayar_mobile (byr_no, byr_tgl, kar_id, rek_total, byr_adm, byr_total, byr_dibayar, byr_kembali, byr_sts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", body.Id, trxDate, authId, body.Amount, body.Fee, body.Total, body.Paid, body.Change, 1)
+	summary := tx.Exec("INSERT INTO tm_bayar_mobile (byr_no, byr_tgl, kar_id, rek_total, byr_adm, byr_total, byr_dibayar, byr_kembali, byr_sts) VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?)", body.Id, trxDate, authId, body.Amount, body.Fee, body.Total, 1)
 
 	if summary.Error != nil {
-		fmt.Fprintf(gin.DefaultWriter, "[%s] [PaymentStore] Error insert tm_bayar_mobile (byr_no=%s): %v\n", time.Now().Format("2006-01-02 15:04:05"), body.Id, summary.Error)
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, models.ResponseOnlyMessage{
 			Code:    500,
@@ -217,14 +204,7 @@ func PaymentStore(c *gin.Context) {
 		return
 	}
 
-	if err := tx.Commit().Error; err != nil {
-		fmt.Fprintf(gin.DefaultWriter, "[%s] [PaymentStore] Error commit transaction (byr_no=%s): %v\n", time.Now().Format("2006-01-02 15:04:05"), body.Id, err)
-		c.JSON(http.StatusInternalServerError, models.ResponseOnlyMessage{
-			Code:    500,
-			Message: "Terjadi kesalahan saat menyimpan Pembayaran",
-		})
-		return
-	}
+	tx.Commit()
 
 	// for i := 0; i < len(body.Bills); i++ {
 	// 	helpers.GenerateReceiptTirtaDeli(body.Bills[i].Id)
