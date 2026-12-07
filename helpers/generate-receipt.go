@@ -340,3 +340,110 @@ func GenerateReceiptTirtaDeliSmall(id string) {
 	pdf.OutputFileAndClose("storages/public/INV-" + id + ".pdf")
 
 }
+
+func GenerateReceiptPesawaranSmall(id string) {
+
+	var payment struct {
+		ByrNo     string
+		ByrTgl    string
+		KarNama   string
+		PelNo     string
+		PelNama   string
+		PelAlamat string
+		RekGol    string
+	}
+
+	configs.DB.Raw("SELECT a.byr_no, DATE_FORMAT(a.byr_tgl, '%Y-%m-%d %H:%i:%s') AS byr_tgl, b.kar_nama, c.pel_no, c.pel_nama, c.pel_alamat, c.rek_gol FROM tm_pembayaran a JOIN tm_karyawan b ON b.kar_id = a.kar_id JOIN tm_rekening c ON c.rek_nomor = a.rek_nomor WHERE a.byr_no = ? AND a.byr_sts > 0 ORDER BY a.rek_nomor DESC LIMIT 1", id).Scan(&payment)
+
+	var bills []struct {
+		RekThn      string
+		RekBln      string
+		RekStanlalu string
+		RekStankini string
+		RekPakai    string
+		RekUangair  string
+		RekBeban    string
+		RekDenda    string
+		RekMaterai  string
+		RekTotal    string
+	}
+
+	configs.DB.Raw("SELECT b.rek_thn, MONTHNAME_ID(b.rek_bln) AS rek_bln, b.rek_stanlalu, b.rek_stankini, (b.rek_stankini - b.rek_stanlalu) AS rek_pakai, b.rek_uangair, (b.rek_adm + b.rek_meter) AS rek_beban, b.rek_denda, b.rek_materai, (b.rek_denda + b.rek_materai + b.rek_total) AS rek_total FROM tm_pembayaran a JOIN tm_rekening b ON b.rek_nomor = a.rek_nomor WHERE a.byr_no = ? AND a.byr_sts > 0", id).Scan(&bills)
+
+	pdf := fpdf.New("P", "mm", "A5", "")
+	pdf.AddPage()
+	pdf.Ln(10)
+	pdf.Image("images/logo-pesawaran.jpeg", 11, 16, 15, 0, false, "", 0, "")
+	pdf.SetFont("Courier", "", 8)
+	pdf.SetFontStyle("B")
+	pdf.CellFormat(17, 0, "", "", 0, "L", false, 0, "")
+	pdf.CellFormat(100, 0, "PERUMDA AIR MINUM KAB. PESAWARAN", "", 1, "L", false, 0, "")
+	pdf.SetFontStyle("")
+	pdf.CellFormat(17, 8, "", "", 0, "L", false, 0, "")
+	pdf.CellFormat(100, 8, "NPWP : 03.230.992.4-325.000", "", 1, "L", false, 0, "")
+	pdf.Ln(4)
+	pdf.SetFontSize(9)
+	pdf.SetFontStyle("B")
+	pdf.CellFormat(130, 4, "BUKTI PEMBAYARAN", "", 1, "C", false, 0, "")
+	pdf.SetFontSize(8)
+	pdf.SetFontStyle("")
+	pdf.CellFormat(130, 4, "---------------------------------------------------------------------------", "", 1, "L", false, 0, "")
+	pdf.CellFormat(130, 4, "No. Transaksi   : "+payment.ByrNo, "", 1, "L", false, 0, "")
+	pdf.CellFormat(130, 4, "Waktu           : "+payment.ByrTgl, "", 1, "L", false, 0, "")
+	pdf.CellFormat(130, 4, "Kasir           : "+payment.KarNama, "", 1, "L", false, 0, "")
+	pdf.Ln(2)
+	pdf.CellFormat(130, 4, "No. Pelanggan   : "+payment.PelNo, "", 1, "L", false, 0, "")
+	pdf.CellFormat(130, 4, "Nama            : "+payment.PelNama, "", 1, "L", false, 0, "")
+	pdf.CellFormat(130, 4, "Alamat          : "+payment.PelAlamat, "", 1, "L", false, 0, "")
+	pdf.CellFormat(130, 4, "Golongan        : "+payment.RekGol, "", 1, "L", false, 0, "")
+	pdf.CellFormat(130, 4, "---------------------------------------------------------------------------", "", 1, "L", false, 0, "")
+
+	totalRekening := 0
+
+	for i := 0; i < len(bills); i++ {
+		strToIntPakai, _ := strconv.Atoi(bills[i].RekPakai)
+		strToIntUangAir, _ := strconv.Atoi(bills[i].RekUangair)
+		strToIntBeban, _ := strconv.Atoi(bills[i].RekBeban)
+		strToIntDenda, _ := strconv.Atoi(bills[i].RekDenda)
+		strToIntMaterai, _ := strconv.Atoi(bills[i].RekMaterai)
+		strToIntTotal, _ := strconv.Atoi(bills[i].RekTotal)
+
+		totalRekening += strToIntTotal
+
+		if i > 0 {
+			pdf.Ln(2)
+		}
+
+		pdf.SetFontStyle("B")
+		pdf.CellFormat(60, 4, "Rekening "+bills[i].RekBln+" "+bills[i].RekThn, "", 0, "L", false, 0, "")
+		pdf.SetFontStyle("")
+		pdf.CellFormat(70, 4, "Stand Meter     : "+bills[i].RekStanlalu+" - "+bills[i].RekStankini, "", 1, "L", false, 0, "")
+		pdf.CellFormat(60, 4, "", "", 0, "L", false, 0, "")
+		pdf.CellFormat(70, 4, "Pemakaian       : "+CurrencyFormat(strToIntPakai)+" m3", "", 1, "L", false, 0, "")
+		pdf.CellFormat(60, 4, "", "", 0, "L", false, 0, "")
+		pdf.CellFormat(70, 4, "Uang Air        : "+CurrencyFormat(strToIntUangAir), "", 1, "L", false, 0, "")
+		pdf.CellFormat(60, 4, "", "", 0, "L", false, 0, "")
+		pdf.CellFormat(70, 4, "Beban Tetap     : "+CurrencyFormat(strToIntBeban), "", 1, "L", false, 0, "")
+		pdf.CellFormat(60, 4, "", "", 0, "L", false, 0, "")
+		pdf.CellFormat(70, 4, "Denda           : "+CurrencyFormat(strToIntDenda), "", 1, "L", false, 0, "")
+		pdf.CellFormat(60, 4, "", "", 0, "L", false, 0, "")
+		pdf.CellFormat(70, 4, "Materai         : "+CurrencyFormat(strToIntMaterai), "", 1, "L", false, 0, "")
+		pdf.CellFormat(60, 4, "", "", 0, "L", false, 0, "")
+		pdf.CellFormat(70, 4, "Total           : "+CurrencyFormat(strToIntTotal), "", 1, "L", false, 0, "")
+	}
+
+	pdf.CellFormat(130, 4, "---------------------------------------------------------------------------", "", 1, "L", false, 0, "")
+	pdf.CellFormat(60, 4, "Total Rekening", "", 0, "L", false, 0, "")
+	pdf.CellFormat(70, 4, "                : "+CurrencyFormat(totalRekening), "", 1, "L", false, 0, "")
+	pdf.CellFormat(60, 4, "Biaya Layanan", "", 0, "L", false, 0, "")
+	pdf.CellFormat(70, 4, "                : 1,000", "", 1, "L", false, 0, "")
+	pdf.SetFontStyle("B")
+	pdf.CellFormat(60, 4, "Grand Total", "", 0, "L", false, 0, "")
+	pdf.CellFormat(70, 4, "                : "+CurrencyFormat(totalRekening+1500), "", 1, "L", false, 0, "")
+	pdf.Ln(5)
+	pdf.SetFontStyle("I")
+	pdf.CellFormat(130, 3, "Rekening ini dibuat oleh komputer, tanda tangan pejabat PDAM tidak", "", 1, "L", false, 0, "")
+	pdf.CellFormat(130, 3, "diperlukan dan sebagai bukti pembayaran yang sah.", "", 1, "L", false, 0, "")
+	pdf.OutputFileAndClose("storages/public/INV-" + id + ".pdf")
+
+}
