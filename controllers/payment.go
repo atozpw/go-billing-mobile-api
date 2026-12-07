@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -127,6 +129,9 @@ func PaymentStore(c *gin.Context) {
 		})
 		return
 	}
+
+	bodyBytes, _ := json.Marshal(body)
+	fmt.Fprintf(gin.DefaultWriter, "[%s] [PaymentStore] Request Body: %s\n", time.Now().Format("2006-01-02 15:04:05"), string(bodyBytes))
 
 	var sysParam struct {
 		SysValue1 int
