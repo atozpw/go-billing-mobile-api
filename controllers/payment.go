@@ -210,7 +210,7 @@ func PaymentStore(c *gin.Context) {
 	// 	helpers.GenerateReceiptTirtaDeli(body.Bills[i].Id)
 	// }
 
-	helpers.GenerateReceiptPesawaranSmall(body.Id)
+	helpers.GenerateReceiptPesawaranSmallImage(body.Id)
 
 	c.JSON(http.StatusOK, models.ResponseWithData{
 		Code:    200,
