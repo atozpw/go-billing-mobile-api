@@ -1,72 +1,96 @@
 package middlewares
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 
-	"github.com/atozpw/go-billing-mobile-api/configs"
+	"github.com/atozpw/go-billing-mobile-api/internal/response"
 	"github.com/atozpw/go-billing-mobile-api/models"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 )
 
-func Auth(c *gin.Context) {
+const authUserContextKey = "authUser"
 
-	var responseCode int = 401
+type UserLookup interface {
+	FindByID(ctx context.Context, karID string) (models.User, error)
+}
 
-	tokenString := strings.Replace(c.GetHeader("Authorization"), "Bearer ", "", 1)
+func NewAuth(users UserLookup, secretKey string) gin.HandlerFunc {
+	secret := []byte(secretKey)
 
-	if tokenString == "" {
+	return func(c *gin.Context) {
+		authHeader := c.GetHeader("Authorization")
+		if !strings.HasPrefix(authHeader, "Bearer ") {
+			response.AbortError(c, http.StatusUnauthorized, "Request tidak valid")
+			return
+		}
 
-		c.AbortWithStatusJSON(http.StatusUnauthorized, models.ResponseOnlyMessage{
-			Code:    responseCode,
-			Message: "Request tidak valid",
-		})
-
-	} else {
+		tokenString := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+		if tokenString == "" {
+			response.AbortError(c, http.StatusUnauthorized, "Request tidak valid")
+			return
+		}
 
 		token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, fmt.Errorf("Unexpected signing method: %v", token.Header["alg"])
+				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 			}
 
-			return []byte(os.Getenv("SECRET_KEY")), nil
+			return secret, nil
 		})
-
-		if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
-
-			var client models.User
-
-			configs.DB.Raw("SELECT a.kar_id, a.kar_nama, a.kar_pass, b.kp_ket FROM tm_karyawan a JOIN tr_kota_pelayanan b ON a.kp_kode = b.kp_kode WHERE a.kar_id = ? AND a.grup_id = '020'", claims["sub"]).Find(&client)
-
-			if client.KarId == "" {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, models.ResponseOnlyMessage{
-					Code:    responseCode,
-					Message: "Token tidak terdaftar pada Pengguna",
-				})
+		if err != nil {
+			message := "Token tidak valid"
+			if errors.Is(err, jwt.ErrTokenExpired) {
+				message = "Token kedaluwarsa"
 			}
-
-			c.Next()
-
-		} else if errors.Is(err, jwt.ErrTokenExpired) {
-
-			c.AbortWithStatusJSON(http.StatusUnauthorized, models.ResponseOnlyMessage{
-				Code:    responseCode,
-				Message: "Token kedaluwarsa",
-			})
-
-		} else {
-
-			c.AbortWithStatusJSON(http.StatusUnauthorized, models.ResponseOnlyMessage{
-				Code:    responseCode,
-				Message: "Token tidak valid",
-			})
-
+			response.AbortError(c, http.StatusUnauthorized, message)
+			return
 		}
 
-	}
+		claims, ok := token.Claims.(jwt.MapClaims)
+		if !ok || !token.Valid {
+			response.AbortError(c, http.StatusUnauthorized, "Token tidak valid")
+			return
+		}
 
+		sub, ok := claims["sub"].(string)
+		if !ok || sub == "" {
+			response.AbortError(c, http.StatusUnauthorized, "Token tidak valid")
+			return
+		}
+
+		client, err := users.FindByID(c.Request.Context(), sub)
+		if err != nil {
+			response.AbortError(c, http.StatusInternalServerError, "Terjadi kesalahan saat memverifikasi pengguna")
+			return
+		}
+		if client.KarId == "" {
+			response.AbortError(c, http.StatusUnauthorized, "Token tidak terdaftar pada Pengguna")
+			return
+		}
+
+		c.Set(authUserContextKey, client)
+		c.Next()
+	}
+}
+
+func CurrentUser(c *gin.Context) (models.User, bool) {
+	val, exists := c.Get(authUserContextKey)
+	if !exists {
+		return models.User{}, false
+	}
+	user, ok := val.(models.User)
+	return user, ok
+}
+
+func CurrentUserID(c *gin.Context) string {
+	user, ok := CurrentUser(c)
+	if !ok {
+		return ""
+	}
+	return user.KarId
 }

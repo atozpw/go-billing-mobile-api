@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/atozpw/go-billing-mobile-api/models"
+	"github.com/atozpw/go-billing-mobile-api/internal/response"
 	"github.com/gin-contrib/timeout"
 	"github.com/gin-gonic/gin"
 )
@@ -20,8 +20,5 @@ func Timeout() gin.HandlerFunc {
 }
 
 func TimeoutResponse(c *gin.Context) {
-	c.JSON(http.StatusRequestTimeout, models.ResponseOnlyMessage{
-		Code:    408,
-		Message: "Request timeout",
-	})
+	response.Error(c, http.StatusRequestTimeout, "Request timeout")
 }
