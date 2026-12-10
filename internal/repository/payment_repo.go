@@ -48,7 +48,7 @@ type PaymentDetail struct {
 	PelNama   string              `json:"customerName"`
 	PelAlamat string              `json:"customerAddress"`
 	RekGol    string              `json:"customerGroup"`
-	Detail    []PaymentBillDetail `json:"billDetails"`
+	Detail    []PaymentBillDetail `json:"billDetails" gorm:"-"`
 }
 
 type StorePaymentBill struct {
