@@ -17,7 +17,6 @@ const (
 type Profile struct {
 	Name   string
 	Layout LayoutType
-	Format OutputFormat
 
 	LogoPath    string
 	CompanyName string
@@ -35,13 +34,6 @@ type Profile struct {
 	FixedFeeLabel     string
 	DisclaimerEntity  string
 	FooterNotice      string
-}
-
-func (p Profile) FileExtension() string {
-	if p.Format == FormatJPEG {
-		return ".jpg"
-	}
-	return ".pdf"
 }
 
 type SingleBillData struct {

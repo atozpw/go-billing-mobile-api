@@ -70,12 +70,12 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 		fee: "3000",
 	}
 
-	t.Run("small jpeg profile sends single image with caption", func(t *testing.T) {
+	t.Run("default empty format sends single jpg image with caption", func(t *testing.T) {
 		wa := &fakeWASender{}
-		svc := NewReceiptService(store, wa, receipt.ResolveProfile("pesawaran_small_image"), "https://cdn.example.com/storage")
+		svc := NewReceiptService(store, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com/storage")
 		svc.sendDelay = 0
 
-		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1"); err != nil {
+		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", ""); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if len(wa.sentTexts) != 0 || len(wa.sentFiles) != 0 || len(wa.sentImages) != 1 {
@@ -89,12 +89,12 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 		}
 	})
 
-	t.Run("small pdf profile sends text and single pdf", func(t *testing.T) {
+	t.Run("explicit pdf format sends text and single pdf", func(t *testing.T) {
 		wa := &fakeWASender{}
-		svc := NewReceiptService(store, wa, receipt.ResolveProfile("pesawaran_small_pdf"), "https://cdn.example.com/storage")
+		svc := NewReceiptService(store, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com/storage")
 		svc.sendDelay = 0
 
-		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1"); err != nil {
+		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "pdf"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if len(wa.sentTexts) != 1 || len(wa.sentFiles) != 1 {
@@ -105,12 +105,12 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 		}
 	})
 
-	t.Run("landscape pdf profile sends per-bill pdf", func(t *testing.T) {
+	t.Run("landscape layout with pdf format sends per-bill pdf", func(t *testing.T) {
 		wa := &fakeWASender{}
-		svc := NewReceiptService(store, wa, receipt.ResolveProfile("tirta_deli_pdf"), "https://cdn.example.com/storage")
+		svc := NewReceiptService(store, wa, receipt.ResolveProfile("tirta_deli"), "https://cdn.example.com/storage")
 		svc.sendDelay = 0
 
-		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1"); err != nil {
+		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "pdf"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if len(wa.sentTexts) != 1 || len(wa.sentFiles) != 1 || wa.sentFiles[0] != "https://cdn.example.com/storage/INV-REK-1.pdf" {
@@ -118,12 +118,12 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 		}
 	})
 
-	t.Run("landscape image profile sends per-bill jpg with caption", func(t *testing.T) {
+	t.Run("landscape layout with default jpg format sends per-bill jpg with caption", func(t *testing.T) {
 		wa := &fakeWASender{}
-		svc := NewReceiptService(store, wa, receipt.ResolveProfile("tirta_deli_image"), "https://cdn.example.com/storage")
+		svc := NewReceiptService(store, wa, receipt.ResolveProfile("tirta_deli"), "https://cdn.example.com/storage")
 		svc.sendDelay = 0
 
-		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1"); err != nil {
+		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "jpg"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if len(wa.sentTexts) != 0 || len(wa.sentImages) != 1 || wa.sentImages[0] != "https://cdn.example.com/storage/INV-REK-1.jpg" {
@@ -134,12 +134,22 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 		}
 	})
 
+	t.Run("invalid format returns ErrInvalidReceiptFormat", func(t *testing.T) {
+		wa := &fakeWASender{}
+		svc := NewReceiptService(store, wa, receipt.ResolveProfile(""), "")
+		svc.sendDelay = 0
+
+		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "png"); !errors.Is(err, ErrInvalidReceiptFormat) {
+			t.Fatalf("expected ErrInvalidReceiptFormat, got %v", err)
+		}
+	})
+
 	t.Run("not found", func(t *testing.T) {
 		wa := &fakeWASender{}
 		svc := NewReceiptService(&fakeReceiptStore{found: false}, wa, receipt.ResolveProfile(""), "")
 		svc.sendDelay = 0
 
-		if err := svc.SendToWhatsapp(context.Background(), "628123", "MISSING"); !errors.Is(err, ErrPaymentNotFound) {
+		if err := svc.SendToWhatsapp(context.Background(), "628123", "MISSING", ""); !errors.Is(err, ErrPaymentNotFound) {
 			t.Fatalf("expected ErrPaymentNotFound, got %v", err)
 		}
 	})

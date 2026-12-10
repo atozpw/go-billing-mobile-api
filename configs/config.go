@@ -12,8 +12,6 @@ import (
 )
 
 type Config struct {
-	AppName          string
-	AppEnv           string
 	AppURL           string
 	AppMode          string
 	DBHost           string
@@ -25,7 +23,6 @@ type Config struct {
 	WhatsAppEndpoint string
 	StorageURLPath   string
 	ReceiptProfile   string
-	ReceiptFormat    string
 	ReceiptOutputDir string
 }
 
@@ -40,8 +37,6 @@ func LoadConfig() *Config {
 	}
 
 	cfg := &Config{
-		AppName:          os.Getenv("APP_NAME"),
-		AppEnv:           os.Getenv("APP_ENV"),
 		AppURL:           os.Getenv("APP_URL"),
 		AppMode:          os.Getenv("APP_MODE"),
 		DBHost:           os.Getenv("DB_HOST"),
@@ -53,7 +48,6 @@ func LoadConfig() *Config {
 		WhatsAppEndpoint: strings.TrimRight(os.Getenv("WHATSAPP_ENDPOINT"), "/"),
 		StorageURLPath:   strings.TrimRight(os.Getenv("STORAGE_URL_PATH"), "/"),
 		ReceiptProfile:   os.Getenv("RECEIPT_PROFILE"),
-		ReceiptFormat:    os.Getenv("RECEIPT_FORMAT"),
 		ReceiptOutputDir: outputDir,
 	}
 

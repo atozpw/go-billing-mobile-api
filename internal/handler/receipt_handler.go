@@ -22,6 +22,7 @@ func NewReceiptHandler(receiptService *service.ReceiptService) *ReceiptHandler {
 type receiptWhatsappRequest struct {
 	Number string
 	TrxId  string
+	Format string
 }
 
 func (h *ReceiptHandler) SendToWhatsapp(c *gin.Context) {
@@ -35,9 +36,11 @@ func (h *ReceiptHandler) SendToWhatsapp(c *gin.Context) {
 		return
 	}
 
-	err := h.receiptService.SendToWhatsapp(c.Request.Context(), body.Number, body.TrxId)
+	err := h.receiptService.SendToWhatsapp(c.Request.Context(), body.Number, body.TrxId, body.Format)
 	if err != nil {
 		switch {
+		case errors.Is(err, service.ErrInvalidReceiptFormat):
+			response.BadRequest(c, "Format tidak valid, gunakan pdf atau jpg")
 		case errors.Is(err, service.ErrPaymentNotFound):
 			response.NotFound(c, "Data pembayaran tidak ditemukan")
 		case errors.Is(err, service.ErrWhatsappTextDelivery):

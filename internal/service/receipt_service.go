@@ -16,6 +16,7 @@ import (
 
 var (
 	ErrPaymentNotFound      = errors.New("data pembayaran tidak ditemukan")
+	ErrInvalidReceiptFormat = errors.New("format bukti pembayaran tidak valid")
 	ErrWhatsappTextDelivery = errors.New("gagal mengirim pesan whatsapp")
 	ErrWhatsappFileDelivery = errors.New("gagal mengirim file bukti pembayaran ke whatsapp")
 )
@@ -50,7 +51,23 @@ func NewReceiptService(repo ReceiptStore, wa WhatsAppSender, profile receipt.Pro
 	}
 }
 
-func (s *ReceiptService) SendToWhatsapp(ctx context.Context, number, trxID string) error {
+func ResolveDeliveryFormat(raw string) (receipt.OutputFormat, error) {
+	switch strings.TrimSpace(strings.ToLower(raw)) {
+	case "", "jpg", "jpeg", "image":
+		return receipt.FormatJPEG, nil
+	case "pdf":
+		return receipt.FormatPDF, nil
+	default:
+		return "", ErrInvalidReceiptFormat
+	}
+}
+
+func (s *ReceiptService) SendToWhatsapp(ctx context.Context, number, trxID, requestedFormat string) error {
+	format, err := ResolveDeliveryFormat(requestedFormat)
+	if err != nil {
+		return err
+	}
+
 	customer, found, err := s.repo.FindCustomerSummary(ctx, trxID)
 	if err != nil {
 		return fmt.Errorf("query customer summary: %w", err)
@@ -87,7 +104,7 @@ func (s *ReceiptService) SendToWhatsapp(ctx context.Context, number, trxID strin
 		Fee:          helpers.CurrencyFormat(feeAmount),
 	})
 
-	if s.profile.Format == receipt.FormatJPEG {
+	if format == receipt.FormatJPEG {
 		if s.profile.Layout == receipt.LayoutLandscapeSingle {
 			for i, b := range bills {
 				if i > 0 {
@@ -99,7 +116,7 @@ func (s *ReceiptService) SendToWhatsapp(ctx context.Context, number, trxID strin
 				if i == 0 {
 					caption = message
 				}
-				filename := "INV-" + b.RekNomor + s.profile.FileExtension()
+				filename := "INV-" + b.RekNomor + ".jpg"
 				if err := s.wa.SendImageFromURL(ctx, number, s.storageBaseURL+"/"+filename, caption); err != nil {
 					return fmt.Errorf("%w: %v", ErrWhatsappFileDelivery, err)
 				}
@@ -107,7 +124,7 @@ func (s *ReceiptService) SendToWhatsapp(ctx context.Context, number, trxID strin
 			return nil
 		}
 
-		filename := "INV-" + trxID + s.profile.FileExtension()
+		filename := "INV-" + trxID + ".jpg"
 		if err := s.wa.SendImageFromURL(ctx, number, s.storageBaseURL+"/"+filename, message); err != nil {
 			return fmt.Errorf("%w: %v", ErrWhatsappFileDelivery, err)
 		}
@@ -123,7 +140,7 @@ func (s *ReceiptService) SendToWhatsapp(ctx context.Context, number, trxID strin
 			if err := s.waitDelay(ctx); err != nil {
 				return err
 			}
-			filename := "INV-" + b.RekNomor + s.profile.FileExtension()
+			filename := "INV-" + b.RekNomor + ".pdf"
 			if err := s.wa.SendFileFromURL(ctx, number, s.storageBaseURL+"/"+filename, filename); err != nil {
 				return fmt.Errorf("%w: %v", ErrWhatsappFileDelivery, err)
 			}
@@ -135,7 +152,7 @@ func (s *ReceiptService) SendToWhatsapp(ctx context.Context, number, trxID strin
 		return err
 	}
 
-	filename := "INV-" + trxID + s.profile.FileExtension()
+	filename := "INV-" + trxID + ".pdf"
 	if err := s.wa.SendFileFromURL(ctx, number, s.storageBaseURL+"/"+filename, filename); err != nil {
 		return fmt.Errorf("%w: %v", ErrWhatsappFileDelivery, err)
 	}

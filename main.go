@@ -20,7 +20,7 @@ func main() {
 	closeLog := configs.Logging()
 	defer closeLog()
 
-	receiptProfile := receipt.ResolveProfileWithFormat(cfg.ReceiptProfile, cfg.ReceiptFormat)
+	receiptProfile := receipt.ResolveProfile(cfg.ReceiptProfile)
 	waClient := whatsapp.NewClient(cfg.WhatsAppEndpoint)
 
 	userRepo := repository.NewUserRepository(db)

@@ -23,8 +23,6 @@ type paymentStoreRequest struct {
 	Amount string
 	Fee    string
 	Total  string
-	Paid   string
-	Change string
 	Bills  []repository.StorePaymentBill
 }
 
