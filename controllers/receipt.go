@@ -44,9 +44,15 @@ func ReceiptToWhatsapp(c *gin.Context) {
 		ByrTotal  string
 	}
 
-	configs.DB.Raw("SELECT a.pel_no, a.pel_nama, CONCAT(DAY(b.byr_tgl), ' ', MONTHNAME_ID(MONTH(b.byr_tgl)), ' ', YEAR(b.byr_tgl)) AS byr_tgl, SUM(b.byr_total) + 1500 AS byr_total FROM tm_rekening a JOIN tm_pembayaran b ON b.rek_nomor = a.rek_nomor WHERE b.byr_no = ? AND b.byr_sts > 0 GROUP BY b.byr_no", body.TrxId).Scan(&customer)
+	var fee struct {
+		ByrAdm string
+	}
+
+	configs.DB.Raw("SELECT a.pel_no, a.pel_nama, CONCAT(DAY(b.byr_tgl), ' ', MONTHNAME_ID(MONTH(b.byr_tgl)), ' ', YEAR(b.byr_tgl)) AS byr_tgl, SUM(b.byr_total) AS byr_total FROM tm_rekening a JOIN tm_pembayaran b ON b.rek_nomor = a.rek_nomor WHERE b.byr_no = ? AND b.byr_sts > 0 GROUP BY b.byr_no", body.TrxId).Scan(&customer)
 
 	configs.DB.Raw("SELECT a.rek_nomor, CONCAT(MONTHNAME_ID(a.rek_bln), ' ', a.rek_thn) AS rek_period, b.byr_total FROM tm_rekening a JOIN tm_pembayaran b ON b.rek_nomor = a.rek_nomor WHERE b.byr_no = ? AND b.byr_sts > 0", body.TrxId).Scan(&bills)
+
+	configs.DB.Raw("SELECT byr_adm FROM tm_bayar_mobile WHERE byr_no = ? AND byr_sts > 0", body.TrxId).Scan(&fee)
 
 	billPeriod := ""
 
@@ -56,8 +62,9 @@ func ReceiptToWhatsapp(c *gin.Context) {
 	}
 
 	strToIntTotal, _ := strconv.Atoi(customer.ByrTotal)
+	strToIntFee, _ := strconv.Atoi(fee.ByrAdm)
 
-	WhatsappSendText(body.Number, customer.PelNo, customer.PelNama, billPeriod, customer.ByrTgl, helpers.CurrencyFormat(strToIntTotal))
+	WhatsappSendText(body.Number, customer.PelNo, customer.PelNama, billPeriod, customer.ByrTgl, helpers.CurrencyFormat(strToIntTotal+strToIntFee), helpers.CurrencyFormat(strToIntFee))
 
 	time.After(time.Second * 4)
 
@@ -79,7 +86,7 @@ func ReceiptToWhatsapp(c *gin.Context) {
 
 }
 
-func WhatsappSendText(number string, customerNo string, customerName string, billPeriod string, trxDate string, trxAmount string) {
+func WhatsappSendText(number string, customerNo string, customerName string, billPeriod string, trxDate string, trxAmount string, fee string) {
 
 	url := os.Getenv("WHATSAPP_ENDPOINT") + "/send-text"
 	method := "POST"
@@ -90,7 +97,7 @@ func WhatsappSendText(number string, customerNo string, customerName string, bil
 	message += "Untuk nomor pelanggan " + customerNo + ", atas nama " + customerName + ".\n\n"
 	message += "Dengan rincian:\n"
 	message += billPeriod
-	message += "Biaya Layanan: Rp1,000\n"
+	message += "Biaya Layanan: Rp" + fee + "\n"
 	message += "Total Pembayaran: Rp" + trxAmount
 
 	payload := &bytes.Buffer{}
