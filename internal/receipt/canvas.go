@@ -22,50 +22,50 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-type smallCanvas interface {
+type receiptCanvas interface {
 	ln(h float64)
 	image(path string, xMm, yMm, wMm, hMm float64) error
 	setFontSize(sizePt float64)
 	setFontStyle(style string)
-	cell(w, h float64, txt string, ln int, align string) error
+	cell(w, h float64, txt, border string, ln int, align string) error
 }
 
-// --- PDF adapter for smallCanvas ---
+// --- PDF adapter for receiptCanvas ---
 
-type pdfSmallCanvas struct {
+type pdfCanvas struct {
 	pdf *fpdf.Fpdf
 }
 
-func newPDFSmallCanvas() *pdfSmallCanvas {
-	pdf := fpdf.New("P", "mm", "A5", "")
+func newPDFCanvas(orientation, fontFamily string, fontSize float64) *pdfCanvas {
+	pdf := fpdf.New(orientation, "mm", "A5", "")
 	pdf.AddPage()
-	pdf.SetFont("Courier", "", 8)
-	return &pdfSmallCanvas{pdf: pdf}
+	pdf.SetFont(fontFamily, "", fontSize)
+	return &pdfCanvas{pdf: pdf}
 }
 
-func (p *pdfSmallCanvas) ln(h float64) {
+func (p *pdfCanvas) ln(h float64) {
 	p.pdf.Ln(h)
 }
 
-func (p *pdfSmallCanvas) image(path string, xMm, yMm, wMm, hMm float64) error {
+func (p *pdfCanvas) image(path string, xMm, yMm, wMm, hMm float64) error {
 	p.pdf.Image(path, xMm, yMm, wMm, hMm, false, "", 0, "")
 	return p.pdf.Error()
 }
 
-func (p *pdfSmallCanvas) setFontSize(sizePt float64) {
+func (p *pdfCanvas) setFontSize(sizePt float64) {
 	p.pdf.SetFontSize(sizePt)
 }
 
-func (p *pdfSmallCanvas) setFontStyle(style string) {
+func (p *pdfCanvas) setFontStyle(style string) {
 	p.pdf.SetFontStyle(style)
 }
 
-func (p *pdfSmallCanvas) cell(w, h float64, txt string, ln int, align string) error {
-	p.pdf.CellFormat(w, h, txt, "", ln, align, false, 0, "")
+func (p *pdfCanvas) cell(w, h float64, txt, border string, ln int, align string) error {
+	p.pdf.CellFormat(w, h, txt, border, ln, align, false, 0, "")
 	return p.pdf.Error()
 }
 
-func (p *pdfSmallCanvas) savePDF(outputPath string) error {
+func (p *pdfCanvas) savePDF(outputPath string) error {
 	if err := os.MkdirAll(filepath.Dir(outputPath), os.ModePerm); err != nil {
 		return err
 	}
@@ -215,7 +215,33 @@ func (rc *imageCanvas) image(path string, xMm, yMm, wMm, hMm float64) error {
 	return nil
 }
 
-func (rc *imageCanvas) cell(w, h float64, txt string, ln int, align string) error {
+func (rc *imageCanvas) drawHLine(x1Mm, x2Mm, yMm float64) {
+	x1 := int(math.Round(rc.mmToPx(x1Mm)))
+	x2 := int(math.Round(rc.mmToPx(x2Mm)))
+	y := int(math.Round(rc.mmToPx(yMm)))
+	bounds := rc.img.Bounds()
+	if y < bounds.Min.Y || y >= bounds.Max.Y {
+		return
+	}
+	for x := x1; x <= x2; x++ {
+		if x >= bounds.Min.X && x < bounds.Max.X {
+			rc.img.Set(x, y, color.Black)
+		}
+	}
+}
+
+func (rc *imageCanvas) cell(w, h float64, txt, border string, ln int, align string) error {
+	if border != "" && h > 0 {
+		for _, ch := range border {
+			switch ch {
+			case 'T':
+				rc.drawHLine(rc.x, rc.x+w, rc.y)
+			case 'B':
+				rc.drawHLine(rc.x, rc.x+w, rc.y+h)
+			}
+		}
+	}
+
 	if txt != "" {
 		face, err := rc.getFace()
 		if err != nil {
@@ -250,10 +276,13 @@ func (rc *imageCanvas) cell(w, h float64, txt string, ln int, align string) erro
 		d.DrawString(txt)
 	}
 
-	if ln == 1 {
+	switch ln {
+	case 1:
 		rc.x = rc.lMargin
 		rc.y += h
-	} else {
+	case 2:
+		rc.y += h
+	default:
 		rc.x += w
 	}
 	return nil

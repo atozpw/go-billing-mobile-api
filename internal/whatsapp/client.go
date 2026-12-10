@@ -62,6 +62,14 @@ func (c *Client) SendFileFromURL(ctx context.Context, number, fileURL, filename 
 	})
 }
 
+func (c *Client) SendImageFromURL(ctx context.Context, number, imageURL, caption string) error {
+	return c.postMultipart(ctx, "/send-image-from-url", [][2]string{
+		{"number", number},
+		{"url", imageURL},
+		{"caption", caption},
+	})
+}
+
 func (c *Client) postMultipart(ctx context.Context, path string, fields [][2]string) error {
 	if c.baseURL == "" {
 		return fmt.Errorf("whatsapp endpoint is not configured")

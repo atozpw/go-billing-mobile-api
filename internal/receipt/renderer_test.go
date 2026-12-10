@@ -21,6 +21,15 @@ func TestResolveProfile(t *testing.T) {
 	if p := ResolveProfile("pesawaran_small_pdf"); p.Layout != LayoutSmallMulti || p.FileExtension() != ".pdf" {
 		t.Fatalf("unexpected pesawaran_small_pdf profile: %+v", p)
 	}
+	if p := ResolveProfileWithFormat("pesawaran_small_pdf", "image"); p.Format != FormatJPEG || p.FileExtension() != ".jpg" {
+		t.Fatalf("expected format override to jpg, got %+v", p)
+	}
+	if p := ResolveProfileWithFormat("tirta_deli_pdf", "jpg"); p.Format != FormatJPEG || p.Layout != LayoutLandscapeSingle {
+		t.Fatalf("expected landscape jpg override, got %+v", p)
+	}
+	if p := ResolveProfileWithFormat("pesawaran_small_image", "pdf"); p.Format != FormatPDF || p.FileExtension() != ".pdf" {
+		t.Fatalf("expected format override to pdf, got %+v", p)
+	}
 }
 
 func TestRenderReceipts(t *testing.T) {
@@ -131,6 +140,52 @@ func TestRenderReceipts(t *testing.T) {
 		}
 		if !bytes.HasPrefix(data, []byte("%PDF-")) {
 			t.Fatalf("output does not have PDF magic header")
+		}
+	})
+
+	t.Run("Landscape JPEG (Tirta Deli)", func(t *testing.T) {
+		profile := ResolveProfile("tirta_deli_image")
+		profile.LogoPath = filepath.Join(repoRoot, profile.LogoPath)
+		outPath := filepath.Join(outDir, "INV-BILL-001.jpg")
+
+		single := SingleBillData{
+			ByrNo:       "TRX-001",
+			PelNo:       "000123",
+			PelNama:     "Budi Santoso",
+			PelAlamat:   "Jl. Merdeka No. 1",
+			RekGol:      "2A",
+			DkdKd:       "01",
+			RekPeriode:  "Januari 2025",
+			TglBaca:     "2025-01-25",
+			RekStanlalu: "100",
+			RekStankini: "120",
+			RekPakai:    "20",
+			RekUangair:  "50000",
+			RekBeban:    "5000",
+			RekAngsuran: "0",
+			RekDenda:    "0",
+			RekMaterai:  "0",
+			ByrTotal:    "55000",
+			LokIp:       "127.0.0.1",
+			KarId:       "kasir-01",
+		}
+
+		if err := RenderLandscapeJPEG(profile, single, outPath); err != nil {
+			t.Fatalf("RenderLandscapeJPEG failed: %v", err)
+		}
+
+		f, err := os.Open(outPath)
+		if err != nil {
+			t.Fatalf("failed opening output JPEG: %v", err)
+		}
+		defer f.Close()
+
+		img, err := jpeg.Decode(f)
+		if err != nil {
+			t.Fatalf("output is not a valid JPEG: %v", err)
+		}
+		if img.Bounds().Dx() <= img.Bounds().Dy() {
+			t.Fatalf("expected landscape dimensions (width > height), got %v", img.Bounds())
 		}
 	})
 }

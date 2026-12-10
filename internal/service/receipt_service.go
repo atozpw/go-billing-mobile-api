@@ -29,6 +29,7 @@ type ReceiptStore interface {
 type WhatsAppSender interface {
 	SendText(ctx context.Context, number, message string) error
 	SendFileFromURL(ctx context.Context, number, fileURL, filename string) error
+	SendImageFromURL(ctx context.Context, number, imageURL, caption string) error
 }
 
 type ReceiptService struct {
@@ -85,6 +86,33 @@ func (s *ReceiptService) SendToWhatsapp(ctx context.Context, number, trxID strin
 		TrxAmount:    helpers.CurrencyFormat(totalAmount + feeAmount),
 		Fee:          helpers.CurrencyFormat(feeAmount),
 	})
+
+	if s.profile.Format == receipt.FormatJPEG {
+		if s.profile.Layout == receipt.LayoutLandscapeSingle {
+			for i, b := range bills {
+				if i > 0 {
+					if err := s.waitDelay(ctx); err != nil {
+						return err
+					}
+				}
+				caption := ""
+				if i == 0 {
+					caption = message
+				}
+				filename := "INV-" + b.RekNomor + s.profile.FileExtension()
+				if err := s.wa.SendImageFromURL(ctx, number, s.storageBaseURL+"/"+filename, caption); err != nil {
+					return fmt.Errorf("%w: %v", ErrWhatsappFileDelivery, err)
+				}
+			}
+			return nil
+		}
+
+		filename := "INV-" + trxID + s.profile.FileExtension()
+		if err := s.wa.SendImageFromURL(ctx, number, s.storageBaseURL+"/"+filename, message); err != nil {
+			return fmt.Errorf("%w: %v", ErrWhatsappFileDelivery, err)
+		}
+		return nil
+	}
 
 	if err := s.wa.SendText(ctx, number, message); err != nil {
 		return fmt.Errorf("%w: %v", ErrWhatsappTextDelivery, err)

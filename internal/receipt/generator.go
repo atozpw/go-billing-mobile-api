@@ -81,8 +81,14 @@ func GenerateForPayment(db *gorm.DB, profile Profile, outputDir, trxID string, b
 				return fmt.Errorf("query single bill receipt (billId=%s): %w", billID, err)
 			}
 			outputPath := filepath.Join(outputDir, "INV-"+billID+profile.FileExtension())
-			if err := RenderLandscapePDF(profile, data, outputPath); err != nil {
-				return fmt.Errorf("render landscape receipt (billId=%s): %w", billID, err)
+			var renderErr error
+			if profile.Format == FormatJPEG {
+				renderErr = RenderLandscapeJPEG(profile, data, outputPath)
+			} else {
+				renderErr = RenderLandscapePDF(profile, data, outputPath)
+			}
+			if renderErr != nil {
+				return fmt.Errorf("render landscape receipt (billId=%s): %w", billID, renderErr)
 			}
 		}
 		return nil

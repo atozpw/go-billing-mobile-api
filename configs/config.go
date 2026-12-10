@@ -25,6 +25,7 @@ type Config struct {
 	WhatsAppEndpoint string
 	StorageURLPath   string
 	ReceiptProfile   string
+	ReceiptFormat    string
 	ReceiptOutputDir string
 }
 
@@ -52,6 +53,7 @@ func LoadConfig() *Config {
 		WhatsAppEndpoint: strings.TrimRight(os.Getenv("WHATSAPP_ENDPOINT"), "/"),
 		StorageURLPath:   strings.TrimRight(os.Getenv("STORAGE_URL_PATH"), "/"),
 		ReceiptProfile:   os.Getenv("RECEIPT_PROFILE"),
+		ReceiptFormat:    os.Getenv("RECEIPT_FORMAT"),
 		ReceiptOutputDir: outputDir,
 	}
 

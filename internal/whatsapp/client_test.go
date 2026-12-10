@@ -34,7 +34,7 @@ func TestFormatPaymentMessage(t *testing.T) {
 }
 
 func TestClientSendTextAndFile(t *testing.T) {
-	var gotPath, gotNumber, gotMessage, gotFile, gotFilename string
+	var gotPath, gotNumber, gotMessage, gotFile, gotFilename, gotURL, gotCaption string
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
@@ -47,6 +47,8 @@ func TestClientSendTextAndFile(t *testing.T) {
 		gotMessage = r.FormValue("message")
 		gotFile = r.FormValue("file")
 		gotFilename = r.FormValue("filename")
+		gotURL = r.FormValue("url")
+		gotCaption = r.FormValue("caption")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	}))
@@ -65,6 +67,13 @@ func TestClientSendTextAndFile(t *testing.T) {
 	}
 	if gotPath != "/send-file-from-url" || gotFile != "https://example.com/INV-1.jpg" || gotFilename != "INV-1.jpg" {
 		t.Fatalf("unexpected file request: path=%q file=%q filename=%q", gotPath, gotFile, gotFilename)
+	}
+
+	if err := client.SendImageFromURL(context.Background(), "628123", "https://example.com/INV-1.jpg", "Bukti bayar"); err != nil {
+		t.Fatalf("SendImageFromURL failed: %v", err)
+	}
+	if gotPath != "/send-image-from-url" || gotNumber != "628123" || gotURL != "https://example.com/INV-1.jpg" || gotCaption != "Bukti bayar" {
+		t.Fatalf("unexpected image request: path=%q number=%q url=%q caption=%q", gotPath, gotNumber, gotURL, gotCaption)
 	}
 }
 
