@@ -18,27 +18,6 @@ func TestCurrencyFormat(t *testing.T) {
 	}
 }
 
-func TestNumberToWords(t *testing.T) {
-	tests := []struct {
-		num  int
-		want string
-	}{
-		{1, "Satu"},
-		{11, "Sebelas"},
-		{15, "Lima Belas"},
-		{100, "Seratus"},
-		{1250, "Seribu Dua Ratus Lima Puluh"},
-		{53000, "Lima Puluh Tiga Ribu"},
-		{1000000, "Satu Juta"},
-	}
-
-	for _, tc := range tests {
-		if got := helpers.NumberToWords(tc.num); got != tc.want {
-			t.Fatalf("NumberToWords(%d) = %q, want %q", tc.num, got, tc.want)
-		}
-	}
-}
-
 func TestRandomCode(t *testing.T) {
 	code := helpers.RandomCode(6)
 	if len(code) != 6 {

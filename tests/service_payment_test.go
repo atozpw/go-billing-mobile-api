@@ -32,11 +32,9 @@ func TestPaymentServicePay(t *testing.T) {
 	t.Run("commits payment and generates receipt", func(t *testing.T) {
 		store := &fakePaymentStore{}
 		var gotTrxID string
-		var gotBills []string
 
-		svc := service.NewPaymentService(store, func(trxID string, billIDs []string) error {
+		svc := service.NewPaymentService(store, func(trxID string) error {
 			gotTrxID = trxID
-			gotBills = billIDs
 			return nil
 		}, &bytes.Buffer{})
 
@@ -52,15 +50,15 @@ func TestPaymentServicePay(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if gotTrxID != "TRX-100" || len(gotBills) != 1 || gotBills[0] != "B1" {
-			t.Fatalf("unexpected receipt generator call: trxID=%q bills=%v", gotTrxID, gotBills)
+		if gotTrxID != "TRX-100" {
+			t.Fatalf("unexpected receipt generator call: trxID=%q", gotTrxID)
 		}
 	})
 
 	t.Run("skips receipt when store fails", func(t *testing.T) {
 		store := &fakePaymentStore{storeErr: repository.ErrBillUnavailable}
 		called := false
-		svc := service.NewPaymentService(store, func(string, []string) error {
+		svc := service.NewPaymentService(store, func(string) error {
 			called = true
 			return nil
 		}, &bytes.Buffer{})
@@ -80,7 +78,7 @@ func TestPaymentServicePay(t *testing.T) {
 	t.Run("receipt error is logged without failing payment", func(t *testing.T) {
 		store := &fakePaymentStore{}
 		var logBuf bytes.Buffer
-		svc := service.NewPaymentService(store, func(string, []string) error {
+		svc := service.NewPaymentService(store, func(string) error {
 			return errors.New("disk full")
 		}, &logBuf)
 

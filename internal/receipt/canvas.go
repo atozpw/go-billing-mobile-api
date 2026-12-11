@@ -27,7 +27,7 @@ type receiptCanvas interface {
 	image(path string, xMm, yMm, wMm, hMm float64) error
 	setFontSize(sizePt float64)
 	setFontStyle(style string)
-	cell(w, h float64, txt, border string, ln int, align string) error
+	cell(w, h float64, txt string, ln int, align string) error
 }
 
 // --- PDF adapter for receiptCanvas ---
@@ -36,10 +36,10 @@ type pdfCanvas struct {
 	pdf *fpdf.Fpdf
 }
 
-func newPDFCanvas(orientation, fontFamily string, fontSize float64) *pdfCanvas {
-	pdf := fpdf.New(orientation, "mm", "A5", "")
+func newPDFCanvas() *pdfCanvas {
+	pdf := fpdf.New("P", "mm", "A5", "")
 	pdf.AddPage()
-	pdf.SetFont(fontFamily, "", fontSize)
+	pdf.SetFont("Courier", "", 8)
 	return &pdfCanvas{pdf: pdf}
 }
 
@@ -60,8 +60,8 @@ func (p *pdfCanvas) setFontStyle(style string) {
 	p.pdf.SetFontStyle(style)
 }
 
-func (p *pdfCanvas) cell(w, h float64, txt, border string, ln int, align string) error {
-	p.pdf.CellFormat(w, h, txt, border, ln, align, false, 0, "")
+func (p *pdfCanvas) cell(w, h float64, txt string, ln int, align string) error {
+	p.pdf.CellFormat(w, h, txt, "", ln, align, false, 0, "")
 	return p.pdf.Error()
 }
 
@@ -215,33 +215,7 @@ func (rc *imageCanvas) image(path string, xMm, yMm, wMm, hMm float64) error {
 	return nil
 }
 
-func (rc *imageCanvas) drawHLine(x1Mm, x2Mm, yMm float64) {
-	x1 := int(math.Round(rc.mmToPx(x1Mm)))
-	x2 := int(math.Round(rc.mmToPx(x2Mm)))
-	y := int(math.Round(rc.mmToPx(yMm)))
-	bounds := rc.img.Bounds()
-	if y < bounds.Min.Y || y >= bounds.Max.Y {
-		return
-	}
-	for x := x1; x <= x2; x++ {
-		if x >= bounds.Min.X && x < bounds.Max.X {
-			rc.img.Set(x, y, color.Black)
-		}
-	}
-}
-
-func (rc *imageCanvas) cell(w, h float64, txt, border string, ln int, align string) error {
-	if border != "" && h > 0 {
-		for _, ch := range border {
-			switch ch {
-			case 'T':
-				rc.drawHLine(rc.x, rc.x+w, rc.y)
-			case 'B':
-				rc.drawHLine(rc.x, rc.x+w, rc.y+h)
-			}
-		}
-	}
-
+func (rc *imageCanvas) cell(w, h float64, txt string, ln int, align string) error {
 	if txt != "" {
 		face, err := rc.getFace()
 		if err != nil {
@@ -276,13 +250,10 @@ func (rc *imageCanvas) cell(w, h float64, txt, border string, ln int, align stri
 		d.DrawString(txt)
 	}
 
-	switch ln {
-	case 1:
+	if ln == 1 {
 		rc.x = rc.lMargin
 		rc.y += h
-	case 2:
-		rc.y += h
-	default:
+	} else {
 		rc.x += w
 	}
 	return nil

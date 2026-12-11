@@ -15,7 +15,7 @@ type PaymentStore interface {
 	Store(ctx context.Context, params repository.StorePaymentParams) error
 }
 
-type ReceiptGeneratorFunc func(trxID string, billIDs []string) error
+type ReceiptGeneratorFunc func(trxID string) error
 
 type PayInput struct {
 	TrxID    string
@@ -69,11 +69,7 @@ func (s *PaymentService) Pay(ctx context.Context, input PayInput) error {
 	}
 
 	if s.generateReceipt != nil {
-		billIDs := make([]string, len(input.Bills))
-		for i, b := range input.Bills {
-			billIDs[i] = b.Id
-		}
-		if err := s.generateReceipt(input.TrxID, billIDs); err != nil && s.logWriter != nil {
+		if err := s.generateReceipt(input.TrxID); err != nil && s.logWriter != nil {
 			fmt.Fprintf(s.logWriter, "[%s] [PaymentService] Error generate receipt (id=%s): %v\n", s.now().Format("2006-01-02 15:04:05"), input.TrxID, err)
 		}
 	}

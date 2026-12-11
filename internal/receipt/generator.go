@@ -8,32 +8,6 @@ import (
 	"gorm.io/gorm"
 )
 
-const singleBillReceiptQuery = `
-	SELECT
-		b.byr_no,
-		a.pel_no,
-		a.pel_nama,
-		a.pel_alamat,
-		a.rek_gol,
-		a.dkd_kd,
-		CONCAT(MONTHNAME_ID(a.rek_bln), ' ', a.rek_thn) AS rek_periode,
-		a.tgl_baca,
-		a.rek_stanlalu,
-		a.rek_stankini,
-		(a.rek_stankini - a.rek_stanlalu) AS rek_pakai,
-		a.rek_uangair,
-		(a.rek_adm + a.rek_meter) AS rek_beban,
-		a.rek_angsuran,
-		a.rek_denda,
-		a.rek_materai,
-		b.byr_total,
-		b.lok_ip,
-		b.kar_id
-	FROM tm_rekening a
-	JOIN tm_pembayaran b ON b.rek_nomor = a.rek_nomor AND b.byr_sts > 0
-	WHERE a.rek_nomor = ?
-`
-
 const paymentHeaderQuery = `
 	SELECT
 		a.byr_no,
@@ -70,22 +44,9 @@ const paymentBillsQuery = `
 	WHERE a.byr_no = ? AND a.byr_sts > 0
 `
 
-func GenerateForPayment(db *gorm.DB, profile Profile, outputDir, trxID string, billIDs []string) error {
+func GenerateForPayment(db *gorm.DB, profile Profile, outputDir, trxID string) error {
 	if outputDir == "" {
 		outputDir = filepath.Join("storages", "public")
-	}
-
-	if profile.Layout == LayoutLandscapeSingle {
-		for _, billID := range billIDs {
-			var data SingleBillData
-			if err := db.Raw(singleBillReceiptQuery, billID).Scan(&data).Error; err != nil {
-				return fmt.Errorf("query single bill receipt (billId=%s): %w", billID, err)
-			}
-			if err := RenderLandscapeAllFormats(profile, data, outputDir, billID); err != nil {
-				return fmt.Errorf("render landscape receipt (billId=%s): %w", billID, err)
-			}
-		}
-		return nil
 	}
 
 	var payment PaymentHeader
@@ -99,13 +60,6 @@ func GenerateForPayment(db *gorm.DB, profile Profile, outputDir, trxID string, b
 	}
 
 	return RenderSmallAllFormats(profile, payment, bills, outputDir, trxID)
-}
-
-func RenderLandscapeAllFormats(profile Profile, data SingleBillData, outputDir, billID string) error {
-	basePath := filepath.Join(outputDir, "INV-"+billID)
-	pdfErr := RenderLandscapePDF(profile, data, basePath+".pdf")
-	jpgErr := RenderLandscapeJPEG(profile, data, basePath+".jpg")
-	return errors.Join(pdfErr, jpgErr)
 }
 
 func RenderSmallAllFormats(profile Profile, payment PaymentHeader, bills []PaymentBillItem, outputDir, trxID string) error {

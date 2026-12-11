@@ -1,12 +1,5 @@
 package receipt
 
-type LayoutType string
-
-const (
-	LayoutLandscapeSingle LayoutType = "landscape_single"
-	LayoutSmallMulti      LayoutType = "small_multi"
-)
-
 type OutputFormat string
 
 const (
@@ -15,47 +8,16 @@ const (
 )
 
 type Profile struct {
-	Name   string
-	Layout LayoutType
-
-	LogoPath    string
-	CompanyName string
-	NPWP        string
-
-	// Landscape single-bill fields
-	WaterTableTotalHeader string
-	LeftInfoLines         [3]string
-	ContactLines          [6]string
-
-	// Small multi-bill fields
+	Name              string
+	LogoPath          string
+	CompanyName       string
+	NPWP              string
 	DefaultServiceFee int
 	BillLabelWidth    int
 	WaterChargeLabel  string
 	FixedFeeLabel     string
 	DisclaimerEntity  string
 	FooterNotice      string
-}
-
-type SingleBillData struct {
-	ByrNo       string
-	PelNo       string
-	PelNama     string
-	PelAlamat   string
-	RekGol      string
-	DkdKd       string
-	RekPeriode  string
-	TglBaca     string
-	RekStanlalu string
-	RekStankini string
-	RekPakai    string
-	RekUangair  string
-	RekBeban    string
-	RekAngsuran string
-	RekDenda    string
-	RekMaterai  string
-	ByrTotal    string
-	LokIp       string
-	KarId       string
 }
 
 type PaymentHeader struct {

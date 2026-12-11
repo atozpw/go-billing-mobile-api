@@ -33,12 +33,12 @@ func main() {
 	authService := service.NewAuthService(userRepo, cfg.SecretKey)
 	paymentService := service.NewPaymentService(
 		paymentRepo,
-		func(trxID string, billIDs []string) error {
-			return receipt.GenerateForPayment(db, receiptProfile, cfg.ReceiptOutputDir, trxID, billIDs)
+		func(trxID string) error {
+			return receipt.GenerateForPayment(db, receiptProfile, cfg.ReceiptOutputDir, trxID)
 		},
 		gin.DefaultWriter,
 	)
-	receiptService := service.NewReceiptService(receiptRepo, waClient, receiptProfile, cfg.StorageURLPath)
+	receiptService := service.NewReceiptService(receiptRepo, waClient, cfg.StorageURLPath)
 
 	router := gin.New()
 	router.Use(gin.LoggerWithFormatter(helpers.LoggerFormatter))

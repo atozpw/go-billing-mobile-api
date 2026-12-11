@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/atozpw/go-billing-mobile-api/internal/handler"
-	"github.com/atozpw/go-billing-mobile-api/internal/receipt"
 	"github.com/atozpw/go-billing-mobile-api/internal/repository"
 	"github.com/atozpw/go-billing-mobile-api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -54,7 +53,7 @@ func TestReceiptHandlerFormatSelection(t *testing.T) {
 
 	t.Run("defaults to jpg when format omitted", func(t *testing.T) {
 		wa := &stubHandlerWASender{}
-		svc := service.NewReceiptService(stubHandlerReceiptStore{}, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com").WithSendDelay(0)
+		svc := service.NewReceiptService(stubHandlerReceiptStore{}, wa, "https://cdn.example.com")
 		h := handler.NewReceiptHandler(svc)
 
 		r := gin.New()
@@ -75,7 +74,7 @@ func TestReceiptHandlerFormatSelection(t *testing.T) {
 
 	t.Run("rejects invalid format with 400", func(t *testing.T) {
 		wa := &stubHandlerWASender{}
-		svc := service.NewReceiptService(stubHandlerReceiptStore{}, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com").WithSendDelay(0)
+		svc := service.NewReceiptService(stubHandlerReceiptStore{}, wa, "https://cdn.example.com")
 		h := handler.NewReceiptHandler(svc)
 
 		r := gin.New()

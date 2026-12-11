@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/atozpw/go-billing-mobile-api/helpers"
 	"github.com/atozpw/go-billing-mobile-api/internal/receipt"
@@ -34,24 +33,15 @@ type WhatsAppSender interface {
 type ReceiptService struct {
 	repo           ReceiptStore
 	wa             WhatsAppSender
-	profile        receipt.Profile
 	storageBaseURL string
-	sendDelay      time.Duration
 }
 
-func NewReceiptService(repo ReceiptStore, wa WhatsAppSender, profile receipt.Profile, storageBaseURL string) *ReceiptService {
+func NewReceiptService(repo ReceiptStore, wa WhatsAppSender, storageBaseURL string) *ReceiptService {
 	return &ReceiptService{
 		repo:           repo,
 		wa:             wa,
-		profile:        profile,
 		storageBaseURL: strings.TrimRight(storageBaseURL, "/"),
-		sendDelay:      4 * time.Second,
 	}
-}
-
-func (s *ReceiptService) WithSendDelay(d time.Duration) *ReceiptService {
-	s.sendDelay = d
-	return s
 }
 
 func ResolveDeliveryFormat(raw string) (receipt.OutputFormat, error) {
@@ -107,51 +97,17 @@ func (s *ReceiptService) SendToWhatsapp(ctx context.Context, number, trxID, requ
 		Fee:          helpers.CurrencyFormat(feeAmount),
 	})
 
-	ext := ".jpg"
-	sendItem := func(filename, caption string) error {
-		return s.wa.SendImageFromURL(ctx, number, s.storageBaseURL+"/"+filename, caption)
-	}
 	if format == receipt.FormatPDF {
-		ext = ".pdf"
-		sendItem = func(filename, caption string) error {
-			return s.wa.SendFileFromURL(ctx, number, s.storageBaseURL+"/"+filename, filename, caption)
-		}
-	}
-
-	if s.profile.Layout == receipt.LayoutLandscapeSingle {
-		for i, b := range bills {
-			if i > 0 {
-				if err := s.waitDelay(ctx); err != nil {
-					return err
-				}
-			}
-			caption := ""
-			if i == 0 {
-				caption = message
-			}
-			filename := "INV-" + b.RekNomor + ext
-			if err := sendItem(filename, caption); err != nil {
-				return fmt.Errorf("%w: %v", ErrWhatsappFileDelivery, err)
-			}
+		filename := "INV-" + trxID + ".pdf"
+		if err := s.wa.SendFileFromURL(ctx, number, s.storageBaseURL+"/"+filename, filename, message); err != nil {
+			return fmt.Errorf("%w: %v", ErrWhatsappFileDelivery, err)
 		}
 		return nil
 	}
 
-	filename := "INV-" + trxID + ext
-	if err := sendItem(filename, message); err != nil {
+	filename := "INV-" + trxID + ".jpg"
+	if err := s.wa.SendImageFromURL(ctx, number, s.storageBaseURL+"/"+filename, message); err != nil {
 		return fmt.Errorf("%w: %v", ErrWhatsappFileDelivery, err)
 	}
 	return nil
-}
-
-func (s *ReceiptService) waitDelay(ctx context.Context) error {
-	if s.sendDelay <= 0 {
-		return nil
-	}
-	select {
-	case <-time.After(s.sendDelay):
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 }
