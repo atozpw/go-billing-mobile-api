@@ -1,4 +1,4 @@
-package handler
+package tests
 
 import (
 	"bytes"
@@ -7,15 +7,16 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/atozpw/go-billing-mobile-api/internal/handler"
 	"github.com/atozpw/go-billing-mobile-api/internal/receipt"
 	"github.com/atozpw/go-billing-mobile-api/internal/repository"
 	"github.com/atozpw/go-billing-mobile-api/internal/service"
 	"github.com/gin-gonic/gin"
 )
 
-type stubReceiptStore struct{}
+type stubHandlerReceiptStore struct{}
 
-func (stubReceiptStore) FindCustomerSummary(_ context.Context, _ string) (repository.ReceiptCustomerSummary, bool, error) {
+func (stubHandlerReceiptStore) FindCustomerSummary(_ context.Context, _ string) (repository.ReceiptCustomerSummary, bool, error) {
 	return repository.ReceiptCustomerSummary{
 		PelNo:    "000123",
 		PelNama:  "Budi",
@@ -24,27 +25,27 @@ func (stubReceiptStore) FindCustomerSummary(_ context.Context, _ string) (reposi
 	}, true, nil
 }
 
-func (stubReceiptStore) FindBillSummaries(_ context.Context, _ string) ([]repository.ReceiptBillSummary, error) {
+func (stubHandlerReceiptStore) FindBillSummaries(_ context.Context, _ string) ([]repository.ReceiptBillSummary, error) {
 	return []repository.ReceiptBillSummary{
 		{RekNomor: "REK-1", RekPeriod: "Januari 2025", ByrTotal: "50000"},
 	}, nil
 }
 
-func (stubReceiptStore) FindServiceFee(_ context.Context, _ string) (string, error) {
+func (stubHandlerReceiptStore) FindServiceFee(_ context.Context, _ string) (string, error) {
 	return "3000", nil
 }
 
-type stubWASender struct {
+type stubHandlerWASender struct {
 	images []string
 	files  []string
 }
 
-func (s *stubWASender) SendText(_ context.Context, _, _ string) error { return nil }
-func (s *stubWASender) SendFileFromURL(_ context.Context, _, fileURL, _ string) error {
+func (s *stubHandlerWASender) SendText(_ context.Context, _, _ string) error { return nil }
+func (s *stubHandlerWASender) SendFileFromURL(_ context.Context, _, fileURL, _ string) error {
 	s.files = append(s.files, fileURL)
 	return nil
 }
-func (s *stubWASender) SendImageFromURL(_ context.Context, _, imageURL, _ string) error {
+func (s *stubHandlerWASender) SendImageFromURL(_ context.Context, _, imageURL, _ string) error {
 	s.images = append(s.images, imageURL)
 	return nil
 }
@@ -53,9 +54,9 @@ func TestReceiptHandlerFormatSelection(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	t.Run("defaults to jpg when format omitted", func(t *testing.T) {
-		wa := &stubWASender{}
-		svc := service.NewReceiptService(stubReceiptStore{}, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com")
-		h := NewReceiptHandler(svc)
+		wa := &stubHandlerWASender{}
+		svc := service.NewReceiptService(stubHandlerReceiptStore{}, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com").WithSendDelay(0)
+		h := handler.NewReceiptHandler(svc)
 
 		r := gin.New()
 		r.POST("/receipt/whatsapp", h.SendToWhatsapp)
@@ -74,9 +75,9 @@ func TestReceiptHandlerFormatSelection(t *testing.T) {
 	})
 
 	t.Run("rejects invalid format with 400", func(t *testing.T) {
-		wa := &stubWASender{}
-		svc := service.NewReceiptService(stubReceiptStore{}, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com")
-		h := NewReceiptHandler(svc)
+		wa := &stubHandlerWASender{}
+		svc := service.NewReceiptService(stubHandlerReceiptStore{}, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com").WithSendDelay(0)
+		h := handler.NewReceiptHandler(svc)
 
 		r := gin.New()
 		r.POST("/receipt/whatsapp", h.SendToWhatsapp)

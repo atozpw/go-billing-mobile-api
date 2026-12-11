@@ -1,4 +1,4 @@
-package response
+package tests
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/atozpw/go-billing-mobile-api/internal/response"
 	"github.com/atozpw/go-billing-mobile-api/models"
 	"github.com/gin-gonic/gin"
 )
@@ -17,7 +18,7 @@ func TestResponseHelpers(t *testing.T) {
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 
-		OK(c, "Berhasil", map[string]string{"id": "1"})
+		response.OK(c, "Berhasil", map[string]string{"id": "1"})
 
 		if w.Code != http.StatusOK {
 			t.Fatalf("expected 200, got %d", w.Code)
@@ -35,7 +36,7 @@ func TestResponseHelpers(t *testing.T) {
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 
-		NotFoundData(c)
+		response.NotFoundData(c)
 
 		if w.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d", w.Code)

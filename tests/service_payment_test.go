@@ -1,4 +1,4 @@
-package service
+package tests
 
 import (
 	"bytes"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/atozpw/go-billing-mobile-api/internal/repository"
+	"github.com/atozpw/go-billing-mobile-api/internal/service"
 )
 
 type fakePaymentStore struct {
@@ -33,13 +34,13 @@ func TestPaymentServicePay(t *testing.T) {
 		var gotTrxID string
 		var gotBills []string
 
-		svc := NewPaymentService(store, func(trxID string, billIDs []string) error {
+		svc := service.NewPaymentService(store, func(trxID string, billIDs []string) error {
 			gotTrxID = trxID
 			gotBills = billIDs
 			return nil
 		}, &bytes.Buffer{})
 
-		err := svc.Pay(context.Background(), PayInput{
+		err := svc.Pay(context.Background(), service.PayInput{
 			TrxID:    "TRX-100",
 			Cashier:  "kasir01",
 			ClientIP: "127.0.0.1",
@@ -59,12 +60,12 @@ func TestPaymentServicePay(t *testing.T) {
 	t.Run("skips receipt when store fails", func(t *testing.T) {
 		store := &fakePaymentStore{storeErr: repository.ErrBillUnavailable}
 		called := false
-		svc := NewPaymentService(store, func(string, []string) error {
+		svc := service.NewPaymentService(store, func(string, []string) error {
 			called = true
 			return nil
 		}, &bytes.Buffer{})
 
-		err := svc.Pay(context.Background(), PayInput{
+		err := svc.Pay(context.Background(), service.PayInput{
 			TrxID: "TRX-101",
 			Bills: []repository.StorePaymentBill{{Id: "B1", Amount: "50000"}},
 		})
@@ -79,11 +80,11 @@ func TestPaymentServicePay(t *testing.T) {
 	t.Run("receipt error is logged without failing payment", func(t *testing.T) {
 		store := &fakePaymentStore{}
 		var logBuf bytes.Buffer
-		svc := NewPaymentService(store, func(string, []string) error {
+		svc := service.NewPaymentService(store, func(string, []string) error {
 			return errors.New("disk full")
 		}, &logBuf)
 
-		err := svc.Pay(context.Background(), PayInput{
+		err := svc.Pay(context.Background(), service.PayInput{
 			TrxID: "TRX-102",
 			Bills: []repository.StorePaymentBill{{Id: "B1", Amount: "50000"}},
 		})

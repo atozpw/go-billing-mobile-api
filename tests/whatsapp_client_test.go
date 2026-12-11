@@ -1,4 +1,4 @@
-package whatsapp
+package tests
 
 import (
 	"context"
@@ -6,10 +6,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/atozpw/go-billing-mobile-api/internal/whatsapp"
 )
 
 func TestFormatPaymentMessage(t *testing.T) {
-	msg := FormatPaymentMessage(PaymentMessage{
+	msg := whatsapp.FormatPaymentMessage(whatsapp.PaymentMessage{
 		CustomerNo:   "000123",
 		CustomerName: "Budi",
 		BillPeriod:   "Januari 2025: Rp50,000\n",
@@ -54,7 +56,7 @@ func TestClientSendTextAndFile(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := NewClient(srv.URL)
+	client := whatsapp.NewClient(srv.URL)
 	if err := client.SendText(context.Background(), "628123", "Halo"); err != nil {
 		t.Fatalf("SendText failed: %v", err)
 	}
@@ -84,12 +86,12 @@ func TestClientHandlesGatewayErrors(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := NewClient(srv.URL)
+	client := whatsapp.NewClient(srv.URL)
 	if err := client.SendText(context.Background(), "628123", "Halo"); err == nil {
 		t.Fatalf("expected error on 502 response")
 	}
 
-	emptyClient := NewClient("")
+	emptyClient := whatsapp.NewClient("")
 	if err := emptyClient.SendText(context.Background(), "628123", "Halo"); err == nil {
 		t.Fatalf("expected error when baseURL is empty")
 	}

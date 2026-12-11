@@ -81,7 +81,7 @@ func GenerateForPayment(db *gorm.DB, profile Profile, outputDir, trxID string, b
 			if err := db.Raw(singleBillReceiptQuery, billID).Scan(&data).Error; err != nil {
 				return fmt.Errorf("query single bill receipt (billId=%s): %w", billID, err)
 			}
-			if err := renderLandscapeAllFormats(profile, data, outputDir, billID); err != nil {
+			if err := RenderLandscapeAllFormats(profile, data, outputDir, billID); err != nil {
 				return fmt.Errorf("render landscape receipt (billId=%s): %w", billID, err)
 			}
 		}
@@ -98,17 +98,17 @@ func GenerateForPayment(db *gorm.DB, profile Profile, outputDir, trxID string, b
 		return fmt.Errorf("query payment bills (trxId=%s): %w", trxID, err)
 	}
 
-	return renderSmallAllFormats(profile, payment, bills, outputDir, trxID)
+	return RenderSmallAllFormats(profile, payment, bills, outputDir, trxID)
 }
 
-func renderLandscapeAllFormats(profile Profile, data SingleBillData, outputDir, billID string) error {
+func RenderLandscapeAllFormats(profile Profile, data SingleBillData, outputDir, billID string) error {
 	basePath := filepath.Join(outputDir, "INV-"+billID)
 	pdfErr := RenderLandscapePDF(profile, data, basePath+".pdf")
 	jpgErr := RenderLandscapeJPEG(profile, data, basePath+".jpg")
 	return errors.Join(pdfErr, jpgErr)
 }
 
-func renderSmallAllFormats(profile Profile, payment PaymentHeader, bills []PaymentBillItem, outputDir, trxID string) error {
+func RenderSmallAllFormats(profile Profile, payment PaymentHeader, bills []PaymentBillItem, outputDir, trxID string) error {
 	basePath := filepath.Join(outputDir, "INV-"+trxID)
 	pdfErr := RenderSmallPDF(profile, payment, bills, basePath+".pdf")
 	jpgErr := RenderSmallJPEG(profile, payment, bills, basePath+".jpg")

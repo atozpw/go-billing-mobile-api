@@ -51,6 +51,11 @@ func NewReceiptService(repo ReceiptStore, wa WhatsAppSender, profile receipt.Pro
 	}
 }
 
+func (s *ReceiptService) WithSendDelay(d time.Duration) *ReceiptService {
+	s.sendDelay = d
+	return s
+}
+
 func ResolveDeliveryFormat(raw string) (receipt.OutputFormat, error) {
 	switch strings.TrimSpace(strings.ToLower(raw)) {
 	case "", "jpg", "jpeg", "image":

@@ -1,4 +1,4 @@
-package middlewares
+package tests
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/atozpw/go-billing-mobile-api/middlewares"
 	"github.com/atozpw/go-billing-mobile-api/models"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -60,7 +61,7 @@ func TestAuthMiddlewareRejectsInvalidTokensWithoutPanic(t *testing.T) {
 
 	tests := []struct {
 		name            string
-		lookup          UserLookup
+		lookup          middlewares.UserLookup
 		authHeader      string
 		expectedCode    int
 		expectedMessage string
@@ -134,7 +135,7 @@ func TestAuthMiddlewareRejectsInvalidTokensWithoutPanic(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			nextCalled := false
 			r := gin.New()
-			r.GET("/protected", NewAuth(tc.lookup, secret), func(c *gin.Context) {
+			r.GET("/protected", middlewares.NewAuth(tc.lookup, secret), func(c *gin.Context) {
 				nextCalled = true
 				c.Status(http.StatusOK)
 			})
@@ -178,10 +179,12 @@ func TestAuthMiddlewareAllowsValidUserAndSetsContext(t *testing.T) {
 	}
 
 	var gotUser models.User
+	var gotID string
 	var gotOK bool
 	r := gin.New()
-	r.GET("/protected", NewAuth(stubUserLookup{user: expectedUser}, secret), func(c *gin.Context) {
-		gotUser, gotOK = CurrentUser(c)
+	r.GET("/protected", middlewares.NewAuth(stubUserLookup{user: expectedUser}, secret), func(c *gin.Context) {
+		gotUser, gotOK = middlewares.CurrentUser(c)
+		gotID = middlewares.CurrentUserID(c)
 		c.Status(http.StatusOK)
 	})
 
@@ -196,31 +199,20 @@ func TestAuthMiddlewareAllowsValidUserAndSetsContext(t *testing.T) {
 	if !gotOK || gotUser != expectedUser {
 		t.Fatalf("expected context user %+v, got %+v (ok=%v)", expectedUser, gotUser, gotOK)
 	}
+	if gotID != "kasir-01" {
+		t.Fatalf("expected CurrentUserID kasir-01, got %q", gotID)
+	}
 }
 
-func TestCurrentUserHelpers(t *testing.T) {
+func TestCurrentUserHelpersOnEmptyContext(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
 
-	if _, ok := CurrentUser(c); ok {
+	if _, ok := middlewares.CurrentUser(c); ok {
 		t.Fatalf("expected no user on fresh context")
 	}
-	if id := CurrentUserID(c); id != "" {
+	if id := middlewares.CurrentUserID(c); id != "" {
 		t.Fatalf("expected empty user ID on fresh context, got %q", id)
-	}
-
-	expected := models.User{KarId: "kasir-01", KarNama: "Budi", KpKet: "Pusat"}
-	c.Set(authUserContextKey, expected)
-
-	got, ok := CurrentUser(c)
-	if !ok {
-		t.Fatalf("expected user to exist in context")
-	}
-	if got != expected {
-		t.Fatalf("expected %+v, got %+v", expected, got)
-	}
-	if id := CurrentUserID(c); id != "kasir-01" {
-		t.Fatalf("expected kasir-01, got %q", id)
 	}
 }

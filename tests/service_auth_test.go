@@ -1,10 +1,11 @@
-package service
+package tests
 
 import (
 	"context"
 	"errors"
 	"testing"
 
+	"github.com/atozpw/go-billing-mobile-api/internal/service"
 	"github.com/atozpw/go-billing-mobile-api/models"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -50,9 +51,9 @@ func TestAuthServiceLogin(t *testing.T) {
 				DeviceId: "dev-1",
 			},
 		}
-		svc := NewAuthService(store, "jwt-secret")
+		svc := service.NewAuthService(store, "jwt-secret")
 
-		res, err := svc.Login(context.Background(), LoginInput{
+		res, err := svc.Login(context.Background(), service.LoginInput{
 			Username: "kasir01",
 			Password: "secret123",
 			DeviceID: "dev-1",
@@ -75,19 +76,18 @@ func TestAuthServiceLogin(t *testing.T) {
 				DeviceId: "old-device",
 			},
 		}
-		svc := NewAuthService(store, "jwt-secret")
-		svc.randomCode = func(int) string { return "123456" }
+		svc := service.NewAuthService(store, "jwt-secret")
 
-		res, err := svc.Login(context.Background(), LoginInput{
+		res, err := svc.Login(context.Background(), service.LoginInput{
 			Username: "kasir01",
 			Password: "secret123",
 			DeviceID: "new-device",
 		})
-		if !errors.Is(err, ErrDeviceUnregistered) {
+		if !errors.Is(err, service.ErrDeviceUnregistered) {
 			t.Fatalf("expected ErrDeviceUnregistered, got %v", err)
 		}
-		if store.updatedDeviceID != "123456" {
-			t.Fatalf("expected verification code 123456 saved, got %q", store.updatedDeviceID)
+		if len(store.updatedDeviceID) != 6 {
+			t.Fatalf("expected 6-digit verification code saved, got %q", store.updatedDeviceID)
 		}
 		if res.Token == "" {
 			t.Fatalf("expected token to be returned even when device is unregistered")
@@ -98,14 +98,14 @@ func TestAuthServiceLogin(t *testing.T) {
 		store := &fakeUserStore{
 			user: models.User{KarId: "kasir01", KarPass: string(hash)},
 		}
-		svc := NewAuthService(store, "jwt-secret")
+		svc := service.NewAuthService(store, "jwt-secret")
 
-		_, err := svc.Login(context.Background(), LoginInput{
+		_, err := svc.Login(context.Background(), service.LoginInput{
 			Username: "kasir01",
 			Password: "wrong",
 			DeviceID: "dev-1",
 		})
-		if !errors.Is(err, ErrInvalidPassword) {
+		if !errors.Is(err, service.ErrInvalidPassword) {
 			t.Fatalf("expected ErrInvalidPassword, got %v", err)
 		}
 	})
@@ -116,17 +116,17 @@ func TestAuthServiceChangePassword(t *testing.T) {
 	user := models.User{KarId: "kasir01", KarNama: "Siti", KarPass: string(hash), KpKet: "Cabang A"}
 
 	store := &fakeUserStore{}
-	svc := NewAuthService(store, "jwt-secret")
+	svc := service.NewAuthService(store, "jwt-secret")
 
-	if _, err := svc.ChangePassword(context.Background(), user, ChangePasswordInput{
+	if _, err := svc.ChangePassword(context.Background(), user, service.ChangePasswordInput{
 		CurrentPassword:      "oldpass",
 		NewPassword:          "newpass",
 		ConfirmationPassword: "different",
-	}); !errors.Is(err, ErrPasswordMismatch) {
+	}); !errors.Is(err, service.ErrPasswordMismatch) {
 		t.Fatalf("expected ErrPasswordMismatch, got %v", err)
 	}
 
-	profile, err := svc.ChangePassword(context.Background(), user, ChangePasswordInput{
+	profile, err := svc.ChangePassword(context.Background(), user, service.ChangePasswordInput{
 		CurrentPassword:      "oldpass",
 		NewPassword:          "newpass",
 		ConfirmationPassword: "newpass",

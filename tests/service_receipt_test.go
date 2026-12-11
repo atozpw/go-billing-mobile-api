@@ -1,4 +1,4 @@
-package service
+package tests
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/atozpw/go-billing-mobile-api/internal/receipt"
 	"github.com/atozpw/go-billing-mobile-api/internal/repository"
+	"github.com/atozpw/go-billing-mobile-api/internal/service"
 )
 
 type fakeReceiptStore struct {
@@ -72,8 +73,7 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 
 	t.Run("default empty format sends single jpg image with caption", func(t *testing.T) {
 		wa := &fakeWASender{}
-		svc := NewReceiptService(store, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com/storage")
-		svc.sendDelay = 0
+		svc := service.NewReceiptService(store, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com/storage").WithSendDelay(0)
 
 		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", ""); err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -91,8 +91,7 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 
 	t.Run("explicit pdf format sends text and single pdf", func(t *testing.T) {
 		wa := &fakeWASender{}
-		svc := NewReceiptService(store, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com/storage")
-		svc.sendDelay = 0
+		svc := service.NewReceiptService(store, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com/storage").WithSendDelay(0)
 
 		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "pdf"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -107,8 +106,7 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 
 	t.Run("landscape layout with pdf format sends per-bill pdf", func(t *testing.T) {
 		wa := &fakeWASender{}
-		svc := NewReceiptService(store, wa, receipt.ResolveProfile("tirta_deli"), "https://cdn.example.com/storage")
-		svc.sendDelay = 0
+		svc := service.NewReceiptService(store, wa, receipt.ResolveProfile("tirta_deli"), "https://cdn.example.com/storage").WithSendDelay(0)
 
 		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "pdf"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -120,8 +118,7 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 
 	t.Run("landscape layout with default jpg format sends per-bill jpg with caption", func(t *testing.T) {
 		wa := &fakeWASender{}
-		svc := NewReceiptService(store, wa, receipt.ResolveProfile("tirta_deli"), "https://cdn.example.com/storage")
-		svc.sendDelay = 0
+		svc := service.NewReceiptService(store, wa, receipt.ResolveProfile("tirta_deli"), "https://cdn.example.com/storage").WithSendDelay(0)
 
 		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "jpg"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -136,20 +133,18 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 
 	t.Run("invalid format returns ErrInvalidReceiptFormat", func(t *testing.T) {
 		wa := &fakeWASender{}
-		svc := NewReceiptService(store, wa, receipt.ResolveProfile(""), "")
-		svc.sendDelay = 0
+		svc := service.NewReceiptService(store, wa, receipt.ResolveProfile(""), "").WithSendDelay(0)
 
-		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "png"); !errors.Is(err, ErrInvalidReceiptFormat) {
+		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "png"); !errors.Is(err, service.ErrInvalidReceiptFormat) {
 			t.Fatalf("expected ErrInvalidReceiptFormat, got %v", err)
 		}
 	})
 
 	t.Run("not found", func(t *testing.T) {
 		wa := &fakeWASender{}
-		svc := NewReceiptService(&fakeReceiptStore{found: false}, wa, receipt.ResolveProfile(""), "")
-		svc.sendDelay = 0
+		svc := service.NewReceiptService(&fakeReceiptStore{found: false}, wa, receipt.ResolveProfile(""), "").WithSendDelay(0)
 
-		if err := svc.SendToWhatsapp(context.Background(), "628123", "MISSING", ""); !errors.Is(err, ErrPaymentNotFound) {
+		if err := svc.SendToWhatsapp(context.Background(), "628123", "MISSING", ""); !errors.Is(err, service.ErrPaymentNotFound) {
 			t.Fatalf("expected ErrPaymentNotFound, got %v", err)
 		}
 	})

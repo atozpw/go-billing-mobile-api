@@ -1,4 +1,4 @@
-package receipt
+package tests
 
 import (
 	"bytes"
@@ -6,31 +6,33 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/atozpw/go-billing-mobile-api/internal/receipt"
 )
 
 func TestResolveProfile(t *testing.T) {
-	if p := ResolveProfile(""); p.Name != DefaultProfileName || p.Layout != LayoutSmallMulti {
-		t.Fatalf("expected default profile %q, got %+v", DefaultProfileName, p)
+	if p := receipt.ResolveProfile(""); p.Name != receipt.DefaultProfileName || p.Layout != receipt.LayoutSmallMulti {
+		t.Fatalf("expected default profile %q, got %+v", receipt.DefaultProfileName, p)
 	}
-	if p := ResolveProfile("unknown_profile"); p.Name != DefaultProfileName {
+	if p := receipt.ResolveProfile("unknown_profile"); p.Name != receipt.DefaultProfileName {
 		t.Fatalf("expected fallback to default profile, got %q", p.Name)
 	}
-	if p := ResolveProfile("tirta_deli"); p.Layout != LayoutLandscapeSingle {
+	if p := receipt.ResolveProfile("tirta_deli"); p.Layout != receipt.LayoutLandscapeSingle {
 		t.Fatalf("unexpected tirta_deli profile: %+v", p)
 	}
-	if p := ResolveProfile("pesawaran_small_pdf"); p.Name != "pesawaran_small" {
+	if p := receipt.ResolveProfile("pesawaran_small_pdf"); p.Name != "pesawaran_small" {
 		t.Fatalf("expected legacy suffix _pdf to resolve to pesawaran_small, got %+v", p)
 	}
-	if p := ResolveProfile("tirta_deli_image"); p.Name != "tirta_deli" || p.Layout != LayoutLandscapeSingle {
+	if p := receipt.ResolveProfile("tirta_deli_image"); p.Name != "tirta_deli" || p.Layout != receipt.LayoutLandscapeSingle {
 		t.Fatalf("expected legacy suffix _image to resolve to tirta_deli, got %+v", p)
 	}
 }
 
 func TestRenderReceipts(t *testing.T) {
-	repoRoot := filepath.Join("..", "..")
+	repoRoot := filepath.Join("..")
 	outDir := t.TempDir()
 
-	payment := PaymentHeader{
+	payment := receipt.PaymentHeader{
 		ByrNo:     "TRX-001",
 		ByrTgl:    "2025-02-10 10:00:00",
 		KarNama:   "Kasir Test",
@@ -40,7 +42,7 @@ func TestRenderReceipts(t *testing.T) {
 		RekGol:    "2A",
 		ByrAdm:    "3000",
 	}
-	bills := []PaymentBillItem{
+	bills := []receipt.PaymentBillItem{
 		{
 			RekThn:      "2025",
 			RekBln:      "Januari",
@@ -56,11 +58,11 @@ func TestRenderReceipts(t *testing.T) {
 	}
 
 	t.Run("Small JPEG (Pesawaran)", func(t *testing.T) {
-		profile := ResolveProfile("pesawaran_small")
+		profile := receipt.ResolveProfile("pesawaran_small")
 		profile.LogoPath = filepath.Join(repoRoot, profile.LogoPath)
 		outPath := filepath.Join(outDir, "INV-TRX-001.jpg")
 
-		if err := RenderSmallJPEG(profile, payment, bills, outPath); err != nil {
+		if err := receipt.RenderSmallJPEG(profile, payment, bills, outPath); err != nil {
 			t.Fatalf("RenderSmallJPEG failed: %v", err)
 		}
 
@@ -80,11 +82,11 @@ func TestRenderReceipts(t *testing.T) {
 	})
 
 	t.Run("Small PDF (Pesawaran)", func(t *testing.T) {
-		profile := ResolveProfile("pesawaran_small")
+		profile := receipt.ResolveProfile("pesawaran_small")
 		profile.LogoPath = filepath.Join(repoRoot, profile.LogoPath)
 		outPath := filepath.Join(outDir, "INV-TRX-001.pdf")
 
-		if err := RenderSmallPDF(profile, payment, bills, outPath); err != nil {
+		if err := receipt.RenderSmallPDF(profile, payment, bills, outPath); err != nil {
 			t.Fatalf("RenderSmallPDF failed: %v", err)
 		}
 
@@ -98,11 +100,11 @@ func TestRenderReceipts(t *testing.T) {
 	})
 
 	t.Run("Landscape PDF (Tirta Deli)", func(t *testing.T) {
-		profile := ResolveProfile("tirta_deli")
+		profile := receipt.ResolveProfile("tirta_deli")
 		profile.LogoPath = filepath.Join(repoRoot, profile.LogoPath)
 		outPath := filepath.Join(outDir, "INV-BILL-001.pdf")
 
-		single := SingleBillData{
+		single := receipt.SingleBillData{
 			ByrNo:       "TRX-001",
 			PelNo:       "000123",
 			PelNama:     "Budi Santoso",
@@ -124,7 +126,7 @@ func TestRenderReceipts(t *testing.T) {
 			KarId:       "kasir-01",
 		}
 
-		if err := RenderLandscapePDF(profile, single, outPath); err != nil {
+		if err := receipt.RenderLandscapePDF(profile, single, outPath); err != nil {
 			t.Fatalf("RenderLandscapePDF failed: %v", err)
 		}
 
@@ -138,11 +140,11 @@ func TestRenderReceipts(t *testing.T) {
 	})
 
 	t.Run("Landscape JPEG (Tirta Deli)", func(t *testing.T) {
-		profile := ResolveProfile("tirta_deli")
+		profile := receipt.ResolveProfile("tirta_deli")
 		profile.LogoPath = filepath.Join(repoRoot, profile.LogoPath)
 		outPath := filepath.Join(outDir, "INV-BILL-001.jpg")
 
-		single := SingleBillData{
+		single := receipt.SingleBillData{
 			ByrNo:       "TRX-001",
 			PelNo:       "000123",
 			PelNama:     "Budi Santoso",
@@ -164,7 +166,7 @@ func TestRenderReceipts(t *testing.T) {
 			KarId:       "kasir-01",
 		}
 
-		if err := RenderLandscapeJPEG(profile, single, outPath); err != nil {
+		if err := receipt.RenderLandscapeJPEG(profile, single, outPath); err != nil {
 			t.Fatalf("RenderLandscapeJPEG failed: %v", err)
 		}
 
@@ -186,10 +188,10 @@ func TestRenderReceipts(t *testing.T) {
 	t.Run("Generate both PDF and JPG simultaneously", func(t *testing.T) {
 		bothDir := t.TempDir()
 
-		smallProfile := ResolveProfile("pesawaran_small")
+		smallProfile := receipt.ResolveProfile("pesawaran_small")
 		smallProfile.LogoPath = filepath.Join(repoRoot, smallProfile.LogoPath)
-		if err := renderSmallAllFormats(smallProfile, payment, bills, bothDir, "TRX-BOTH"); err != nil {
-			t.Fatalf("renderSmallAllFormats failed: %v", err)
+		if err := receipt.RenderSmallAllFormats(smallProfile, payment, bills, bothDir, "TRX-BOTH"); err != nil {
+			t.Fatalf("RenderSmallAllFormats failed: %v", err)
 		}
 		for _, ext := range []string{".pdf", ".jpg"} {
 			if _, err := os.Stat(filepath.Join(bothDir, "INV-TRX-BOTH"+ext)); err != nil {
@@ -197,13 +199,13 @@ func TestRenderReceipts(t *testing.T) {
 			}
 		}
 
-		landscapeProfile := ResolveProfile("tirta_deli")
+		landscapeProfile := receipt.ResolveProfile("tirta_deli")
 		landscapeProfile.LogoPath = filepath.Join(repoRoot, landscapeProfile.LogoPath)
-		single := SingleBillData{
+		single := receipt.SingleBillData{
 			ByrNo: "TRX-001", PelNo: "000123", PelNama: "Budi", RekUangair: "50000", ByrTotal: "55000",
 		}
-		if err := renderLandscapeAllFormats(landscapeProfile, single, bothDir, "BILL-BOTH"); err != nil {
-			t.Fatalf("renderLandscapeAllFormats failed: %v", err)
+		if err := receipt.RenderLandscapeAllFormats(landscapeProfile, single, bothDir, "BILL-BOTH"); err != nil {
+			t.Fatalf("RenderLandscapeAllFormats failed: %v", err)
 		}
 		for _, ext := range []string{".pdf", ".jpg"} {
 			if _, err := os.Stat(filepath.Join(bothDir, "INV-BILL-BOTH"+ext)); err != nil {
