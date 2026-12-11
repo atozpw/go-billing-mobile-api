@@ -30,29 +30,21 @@ func (f *fakeReceiptStore) FindServiceFee(_ context.Context, _ string) (string, 
 }
 
 type fakeWASender struct {
-	sentTexts    []string
-	sentFiles    []string
-	sentImages   []string
-	sentCaptions []string
-	textErr      error
+	sentFiles        []string
+	sentFileCaptions []string
+	sentImages       []string
+	sentImgCaptions  []string
 }
 
-func (f *fakeWASender) SendText(_ context.Context, _, message string) error {
-	if f.textErr != nil {
-		return f.textErr
-	}
-	f.sentTexts = append(f.sentTexts, message)
-	return nil
-}
-
-func (f *fakeWASender) SendFileFromURL(_ context.Context, _, fileURL, _ string) error {
+func (f *fakeWASender) SendFileFromURL(_ context.Context, _, fileURL, _, caption string) error {
 	f.sentFiles = append(f.sentFiles, fileURL)
+	f.sentFileCaptions = append(f.sentFileCaptions, caption)
 	return nil
 }
 
 func (f *fakeWASender) SendImageFromURL(_ context.Context, _, imageURL, caption string) error {
 	f.sentImages = append(f.sentImages, imageURL)
-	f.sentCaptions = append(f.sentCaptions, caption)
+	f.sentImgCaptions = append(f.sentImgCaptions, caption)
 	return nil
 }
 
@@ -78,41 +70,47 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", ""); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(wa.sentTexts) != 0 || len(wa.sentFiles) != 0 || len(wa.sentImages) != 1 {
-			t.Fatalf("expected 1 image only, got texts=%d files=%d images=%d", len(wa.sentTexts), len(wa.sentFiles), len(wa.sentImages))
+		if len(wa.sentFiles) != 0 || len(wa.sentImages) != 1 {
+			t.Fatalf("expected 1 image only, got files=%d images=%d", len(wa.sentFiles), len(wa.sentImages))
 		}
 		if wa.sentImages[0] != "https://cdn.example.com/storage/INV-TRX-1.jpg" {
 			t.Fatalf("unexpected image url: %q", wa.sentImages[0])
 		}
-		if len(wa.sentCaptions) != 1 || wa.sentCaptions[0] == "" {
+		if len(wa.sentImgCaptions) != 1 || wa.sentImgCaptions[0] == "" {
 			t.Fatalf("expected non-empty caption")
 		}
 	})
 
-	t.Run("explicit pdf format sends text and single pdf", func(t *testing.T) {
+	t.Run("explicit pdf format sends single pdf with caption", func(t *testing.T) {
 		wa := &fakeWASender{}
 		svc := service.NewReceiptService(store, wa, receipt.ResolveProfile("pesawaran_small"), "https://cdn.example.com/storage").WithSendDelay(0)
 
 		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "pdf"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(wa.sentTexts) != 1 || len(wa.sentFiles) != 1 {
-			t.Fatalf("expected 1 text and 1 file, got texts=%d files=%d", len(wa.sentTexts), len(wa.sentFiles))
+		if len(wa.sentImages) != 0 || len(wa.sentFiles) != 1 {
+			t.Fatalf("expected 1 file only, got images=%d files=%d", len(wa.sentImages), len(wa.sentFiles))
 		}
 		if wa.sentFiles[0] != "https://cdn.example.com/storage/INV-TRX-1.pdf" {
 			t.Fatalf("unexpected file url: %q", wa.sentFiles[0])
 		}
+		if len(wa.sentFileCaptions) != 1 || wa.sentFileCaptions[0] == "" {
+			t.Fatalf("expected non-empty pdf caption")
+		}
 	})
 
-	t.Run("landscape layout with pdf format sends per-bill pdf", func(t *testing.T) {
+	t.Run("landscape layout with pdf format sends per-bill pdf with caption", func(t *testing.T) {
 		wa := &fakeWASender{}
 		svc := service.NewReceiptService(store, wa, receipt.ResolveProfile("tirta_deli"), "https://cdn.example.com/storage").WithSendDelay(0)
 
 		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "pdf"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(wa.sentTexts) != 1 || len(wa.sentFiles) != 1 || wa.sentFiles[0] != "https://cdn.example.com/storage/INV-REK-1.pdf" {
-			t.Fatalf("unexpected text/file sends: texts=%d files=%v", len(wa.sentTexts), wa.sentFiles)
+		if len(wa.sentFiles) != 1 || wa.sentFiles[0] != "https://cdn.example.com/storage/INV-REK-1.pdf" {
+			t.Fatalf("unexpected file sends: %v", wa.sentFiles)
+		}
+		if len(wa.sentFileCaptions) != 1 || wa.sentFileCaptions[0] == "" {
+			t.Fatalf("expected caption on first landscape pdf")
 		}
 	})
 
@@ -123,10 +121,10 @@ func TestReceiptServiceSendToWhatsapp(t *testing.T) {
 		if err := svc.SendToWhatsapp(context.Background(), "628123", "TRX-1", "jpg"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(wa.sentTexts) != 0 || len(wa.sentImages) != 1 || wa.sentImages[0] != "https://cdn.example.com/storage/INV-REK-1.jpg" {
-			t.Fatalf("unexpected landscape image sends: texts=%d images=%v", len(wa.sentTexts), wa.sentImages)
+		if len(wa.sentImages) != 1 || wa.sentImages[0] != "https://cdn.example.com/storage/INV-REK-1.jpg" {
+			t.Fatalf("unexpected landscape image sends: %v", wa.sentImages)
 		}
-		if len(wa.sentCaptions) != 1 || wa.sentCaptions[0] == "" {
+		if len(wa.sentImgCaptions) != 1 || wa.sentImgCaptions[0] == "" {
 			t.Fatalf("expected caption on first landscape image")
 		}
 	})

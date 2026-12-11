@@ -64,11 +64,11 @@ func TestClientSendTextAndFile(t *testing.T) {
 		t.Fatalf("unexpected text request: path=%q number=%q message=%q", gotPath, gotNumber, gotMessage)
 	}
 
-	if err := client.SendFileFromURL(context.Background(), "628123", "https://example.com/INV-1.jpg", "INV-1.jpg"); err != nil {
+	if err := client.SendFileFromURL(context.Background(), "628123", "https://example.com/INV-1.pdf", "INV-1.pdf", "Bukti bayar PDF"); err != nil {
 		t.Fatalf("SendFileFromURL failed: %v", err)
 	}
-	if gotPath != "/send-file-from-url" || gotFile != "https://example.com/INV-1.jpg" || gotFilename != "INV-1.jpg" {
-		t.Fatalf("unexpected file request: path=%q file=%q filename=%q", gotPath, gotFile, gotFilename)
+	if gotPath != "/send-file-from-url" || gotFile != "https://example.com/INV-1.pdf" || gotFilename != "INV-1.pdf" || gotCaption != "Bukti bayar PDF" {
+		t.Fatalf("unexpected file request: path=%q file=%q filename=%q caption=%q", gotPath, gotFile, gotFilename, gotCaption)
 	}
 
 	if err := client.SendImageFromURL(context.Background(), "628123", "https://example.com/INV-1.jpg", "Bukti bayar"); err != nil {

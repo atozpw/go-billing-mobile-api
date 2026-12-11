@@ -54,11 +54,12 @@ func (c *Client) SendText(ctx context.Context, number, message string) error {
 	})
 }
 
-func (c *Client) SendFileFromURL(ctx context.Context, number, fileURL, filename string) error {
+func (c *Client) SendFileFromURL(ctx context.Context, number, fileURL, filename, caption string) error {
 	return c.postMultipart(ctx, "/send-file-from-url", [][2]string{
 		{"number", number},
 		{"file", fileURL},
 		{"filename", filename},
+		{"caption", caption},
 	})
 }
 

@@ -43,9 +43,6 @@ func (h *ReceiptHandler) SendToWhatsapp(c *gin.Context) {
 			response.BadRequest(c, "Format tidak valid, gunakan pdf atau jpg")
 		case errors.Is(err, service.ErrPaymentNotFound):
 			response.NotFound(c, "Data pembayaran tidak ditemukan")
-		case errors.Is(err, service.ErrWhatsappTextDelivery):
-			fmt.Fprintf(gin.DefaultWriter, "[ReceiptHandler] Error sending text (trxId=%s): %v\n", body.TrxId, err)
-			response.BadGateway(c, "Gagal mengirim pesan WhatsApp")
 		case errors.Is(err, service.ErrWhatsappFileDelivery):
 			fmt.Fprintf(gin.DefaultWriter, "[ReceiptHandler] Error sending file (trxId=%s): %v\n", body.TrxId, err)
 			response.BadGateway(c, "Gagal mengirim file bukti pembayaran ke WhatsApp")

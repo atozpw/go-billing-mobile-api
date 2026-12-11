@@ -40,8 +40,7 @@ type stubHandlerWASender struct {
 	files  []string
 }
 
-func (s *stubHandlerWASender) SendText(_ context.Context, _, _ string) error { return nil }
-func (s *stubHandlerWASender) SendFileFromURL(_ context.Context, _, fileURL, _ string) error {
+func (s *stubHandlerWASender) SendFileFromURL(_ context.Context, _, fileURL, _, _ string) error {
 	s.files = append(s.files, fileURL)
 	return nil
 }
